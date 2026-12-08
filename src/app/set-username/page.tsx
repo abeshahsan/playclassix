@@ -46,7 +46,7 @@ function SetUserNameForm() {
 			<div className='mb-8 text-center'>
 				{/* eslint-disable-next-line @next/next/no-img-element */}
 				<img
-					src='/assets/logos/logo-full-color-128.png'
+					src='/assets/logos/logo-icon-only-128.png'
 					alt='PlayClassix'
 					className='w-16 h-16 mx-auto mb-4 rounded-xl'
 				/>

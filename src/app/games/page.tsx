@@ -22,7 +22,7 @@ export default function GamesPage() {
 					<div className='max-w-3xl mx-auto'>
 						{/* eslint-disable-next-line @next/next/no-img-element */}
 						<img
-							src='/assets/logos/logo-full-color.svg'
+							src='/assets/logos/logo-icon-only.svg'
 							alt='PlayClassix'
 							className='mx-auto mb-6 h-20 w-20 drop-shadow-lg'
 						/>

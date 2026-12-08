@@ -24,25 +24,15 @@ export default function Home() {
 		<div className="min-h-[calc(100vh-3.5rem)] flex flex-col">
 			{/* Hero section */}
 			<section className="relative flex-1 flex items-center overflow-hidden">
-				{/* Background banner SVG — decorative */}
-				<div className="absolute inset-0 -z-10 opacity-[0.06]">
-					{/* eslint-disable-next-line @next/next/no-img-element */}
-					<img
-						src="/assets/marketing/banner.svg"
-						alt=""
-						aria-hidden="true"
-						className="h-full w-full object-cover"
-					/>
-				</div>
-
-				{/* Gradient overlay — subtle brand tint */}
+				{/* Background: subtle brand tint only. (The faded Memory Match banner
+				    that sat here showed its own text through the headline.) */}
 				<div className="absolute inset-0 -z-10 bg-linear-to-br from-brand-muted via-transparent to-accent-muted" />
 
 				<div className="mx-auto max-w-5xl px-4 py-20 sm:px-6 lg:px-8 text-center">
 					{/* Logo */}
 					{/* eslint-disable-next-line @next/next/no-img-element */}
 					<img
-						src="/assets/logos/logo-full-color.svg"
+						src="/assets/logos/logo-icon-only.svg"
 						alt="PlayClassix"
 						className="mx-auto w-24 h-24 sm:w-28 sm:h-28 mb-8 drop-shadow-lg rounded-2xl"
 					/>
@@ -70,12 +60,12 @@ export default function Home() {
 						</Link>
 					</div>
 
-					{/* Feature pills */}
-					<div className="mt-14 grid grid-cols-1 sm:grid-cols-3 gap-6 max-w-3xl mx-auto">
+					{/* Feature pills: one row of three on every screen size. */}
+					<div className="mt-14 grid grid-cols-3 gap-3 sm:gap-6 max-w-3xl mx-auto">
 						{features.map((f) => (
 							<div
 								key={f.title}
-								className="flex flex-col items-center gap-2 p-5 rounded-xl bg-surface border border-surface-border transition-shadow hover:shadow-md"
+								className="flex flex-col items-center gap-2 p-3 sm:p-5 rounded-xl bg-surface border border-surface-border transition-shadow hover:shadow-md"
 								style={{ boxShadow: "var(--shadow-sm)" }}
 							>
 								<div className="p-2.5 rounded-lg bg-brand-muted">
@@ -89,15 +79,6 @@ export default function Home() {
 				</div>
 			</section>
 
-			{/* Banner strip */}
-			<div className="w-full overflow-hidden">
-				{/* eslint-disable-next-line @next/next/no-img-element */}
-				<img
-					src="/assets/marketing/banner-1200x400.webp"
-					alt="PlayClassix Banner"
-					className="w-full h-24 sm:h-32 object-cover opacity-90"
-				/>
-			</div>
 		</div>
 	);
 }

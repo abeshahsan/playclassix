@@ -20,7 +20,7 @@ export function LoadingScreen({ message = "Loading…" }: LoadingScreenProps) {
 			<div className="flex flex-col items-center gap-6 rounded-2xl bg-surface p-10 backdrop-blur-md border border-surface-border" style={{ boxShadow: "var(--shadow-xl)" }}>
 				{/* eslint-disable-next-line @next/next/no-img-element */}
 				<img
-					src="/assets/logos/logo-full-color-256.png"
+					src="/assets/logos/logo-icon-only-256.png"
 					alt="PlayClassix"
 					width={128}
 					height={128}

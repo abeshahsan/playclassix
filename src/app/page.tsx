@@ -28,6 +28,24 @@ export default function Home() {
 				    that sat here showed its own text through the headline.) */}
 				<div className="absolute inset-0 -z-10 bg-linear-to-br from-brand-muted via-transparent to-accent-muted" />
 
+				{/* Dot grid, like a game board, fading out towards the edges. */}
+				<div
+					aria-hidden="true"
+					className="absolute inset-0 -z-10 opacity-40 dark:opacity-25"
+					style={{
+						backgroundImage: "radial-gradient(var(--brand) 1px, transparent 1.5px)",
+						backgroundSize: "28px 28px",
+						maskImage: "radial-gradient(ellipse 70% 60% at 50% 45%, black 20%, transparent 75%)",
+						WebkitMaskImage: "radial-gradient(ellipse 70% 60% at 50% 45%, black 20%, transparent 75%)",
+					}}
+				/>
+
+				{/* Two soft brand-coloured glows in opposite corners. */}
+				<div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
+					<div className="absolute -left-24 top-10 h-72 w-72 rounded-full bg-brand opacity-20 blur-3xl" />
+					<div className="absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-accent opacity-20 blur-3xl" />
+				</div>
+
 				<div className="mx-auto max-w-5xl px-4 py-20 sm:px-6 lg:px-8 text-center">
 					{/* Logo */}
 					{/* eslint-disable-next-line @next/next/no-img-element */}
@@ -60,19 +78,20 @@ export default function Home() {
 						</Link>
 					</div>
 
-					{/* Feature pills: one row of three on every screen size. */}
-					<div className="mt-14 grid grid-cols-3 gap-3 sm:gap-6 max-w-3xl mx-auto">
+					{/* Features. Phones: one line of small pills (icon + title).
+					    From sm up: three boxes with the description. */}
+					<div className="mt-10 sm:mt-14 flex flex-wrap justify-center gap-1.5 sm:grid sm:grid-cols-3 sm:gap-6 max-w-3xl mx-auto">
 						{features.map((f) => (
 							<div
 								key={f.title}
-								className="flex flex-col items-center gap-2 p-3 sm:p-5 rounded-xl bg-surface border border-surface-border transition-shadow hover:shadow-md"
+								className="flex items-center gap-1 rounded-full px-2.5 py-1.5 sm:flex-col sm:gap-2 sm:rounded-xl sm:p-5 bg-surface border border-surface-border transition-shadow hover:shadow-md"
 								style={{ boxShadow: "var(--shadow-sm)" }}
 							>
-								<div className="p-2.5 rounded-lg bg-brand-muted">
-									<f.icon className="w-5 h-5 text-brand-text" />
+								<div className="sm:p-2.5 rounded-lg sm:bg-brand-muted">
+									<f.icon className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-brand-text" />
 								</div>
-								<h3 className="text-sm font-bold text-text-primary">{f.title}</h3>
-								<p className="text-xs text-text-tertiary leading-relaxed">{f.desc}</p>
+								<h3 className="text-[11px] sm:text-sm font-semibold sm:font-bold text-text-primary whitespace-nowrap">{f.title}</h3>
+								<p className="hidden sm:block text-xs text-text-tertiary leading-relaxed">{f.desc}</p>
 							</div>
 						))}
 					</div>

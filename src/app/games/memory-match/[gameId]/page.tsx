@@ -78,7 +78,7 @@ export default function MemoryMatchMainPage() {
 							alt=''
 							className='w-7 h-7 rounded-md'
 						/>
-						<h1 className='text-xl font-bold text-text-primary'>Memory Match</h1>
+						<h1 className='text-xl font-bold text-white'>Memory Match</h1>
 					</div>
 					<div className='w-16' />
 				</div>

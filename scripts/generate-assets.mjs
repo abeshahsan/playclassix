@@ -26,10 +26,17 @@ async function readSvg(name) {
 async function svgToPng(svgContent, width, height, outPath, opts = {}) {
   const dir = path.dirname(outPath);
   await ensureDir(dir);
-  let pipeline = sharp(Buffer.from(svgContent)).resize(width, height, {
-    fit: "contain",
-    background: opts.background || { r: 0, g: 0, b: 0, alpha: 0 },
-  });
+  // opts.fit "cover" fills the frame (a full-screen background must not have
+  // empty bands); it renders 2px bigger on each side and trims that, because
+  // the SVG's outer pixel row is half transparent. opts.density renders the
+  // SVG sharp at the bigger size.
+  const cover = opts.fit === "cover";
+  let pipeline = sharp(Buffer.from(svgContent), opts.density ? { density: opts.density } : {}).resize(
+    cover ? width + 4 : width,
+    cover ? height + 4 : height,
+    { fit: opts.fit || "contain", background: opts.background || { r: 0, g: 0, b: 0, alpha: 0 } },
+  );
+  if (cover) pipeline = pipeline.extract({ left: 2, top: 2, width, height });
   if (opts.flatten) {
     pipeline = pipeline.flatten({ background: opts.flatten });
   }
@@ -330,7 +337,7 @@ async function main() {
   // Desktop splash / loading
   await svgToPng(splashSvg, 1920, 1080, path.join(OUT_DIR, "splash", "splash-desktop-1920x1080.png"));
   // Loading backgrounds
-  await svgToPng(loadingBgSvg, 1920, 1080, path.join(OUT_DIR, "splash", "loading-bg-1920x1080.png"));
+  await svgToPng(loadingBgSvg, 1920, 1080, path.join(OUT_DIR, "splash", "loading-bg-1920x1080.png"), { fit: "cover", density: 130 });
   await svgToPng(loadingBgSvg, 1200, 630, path.join(OUT_DIR, "splash", "loading-bg-1200x630.png"));
   await copySvg("loading-background.svg", path.join(OUT_DIR, "splash", "loading-bg.svg"));
 

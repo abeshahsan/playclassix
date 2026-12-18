@@ -14,7 +14,8 @@ export const GameRegistry: Record<string, GameRegistryEntry> = {
 		name: "Tic Tac Toe",
 		description: "A classic two-player game where players take turns marking Xs and Os on a 3x3 grid.",
 		slug: "tic-tac-toe",
-		icon: "/assets/ui/game-icon-96.png",
+		icon: "/assets/games/tic-tac-toe.svg",
+		iscomPleted: true,
 	},
 	snake: {
 		id: "snake",

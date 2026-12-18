@@ -1,0 +1,19 @@
+/* Strokes that draw themselves in. The SVG shape needs pathLength="1". */
+.draw {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	animation: draw-in var(--draw-duration, 220ms) ease-out forwards;
+}
+
+@keyframes draw-in {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.draw {
+		animation: none;
+		stroke-dashoffset: 0;
+	}
+}

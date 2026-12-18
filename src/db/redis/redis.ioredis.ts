@@ -1,4 +1,4 @@
-import { BaseRedis } from "@/db/redis/redis.base";
+import { BaseRedis, SET_IF_UNCHANGED_SCRIPT } from "@/db/redis/redis.base";
 import { Redis } from "ioredis";
 
 export class IORedisImpl implements BaseRedis {
@@ -17,6 +17,10 @@ export class IORedisImpl implements BaseRedis {
 
 	async get(key: string): Promise<string | null> {
 		return await this.client.get(key);
+	}
+
+	async setIfUnchanged(key: string, expected: string, value: string, ttlSeconds: number): Promise<boolean> {
+		return (await this.client.eval(SET_IF_UNCHANGED_SCRIPT, 1, key, expected, value, ttlSeconds)) === 1;
 	}
 
 	async del(key: string): Promise<void> {

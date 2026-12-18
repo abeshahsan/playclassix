@@ -58,9 +58,9 @@ export function SiteFooter() {
 								</Link>
 							</li>
 							<li>
-								<span className="text-sm text-text-tertiary cursor-default">
-									Tic Tac Toe <span className="text-[10px] uppercase font-semibold bg-bg-tertiary px-1.5 py-0.5 rounded ml-1">Soon</span>
-								</span>
+								<Link href="/games/tic-tac-toe/new-game" className="text-sm text-text-secondary hover:text-text-primary transition-colors">
+									Tic Tac Toe
+								</Link>
 							</li>
 							<li>
 								<span className="text-sm text-text-tertiary cursor-default">

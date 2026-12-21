@@ -17,6 +17,14 @@ export const GameRegistry: Record<string, GameRegistryEntry> = {
 		icon: "/assets/games/tic-tac-toe.svg",
 		iscomPleted: true,
 	},
+	fourInARow: {
+		id: "fourInARow",
+		name: "Four in a Row",
+		description: "Two players drop discs into a seven-column grid. Line up four across, down or diagonally to win.",
+		slug: "four-in-a-row",
+		icon: "/assets/games/four-in-a-row.svg",
+		iscomPleted: true,
+	},
 	snake: {
 		id: "snake",
 		name: "Snake",

@@ -63,6 +63,11 @@ export function SiteFooter() {
 								</Link>
 							</li>
 							<li>
+								<Link href="/games/four-in-a-row/new-game" className="text-sm text-text-secondary hover:text-text-primary transition-colors">
+									Four in a Row
+								</Link>
+							</li>
+							<li>
 								<span className="text-sm text-text-tertiary cursor-default">
 									Snake <span className="text-[10px] uppercase font-semibold bg-bg-tertiary px-1.5 py-0.5 rounded ml-1">Soon</span>
 								</span>

@@ -1,0 +1,37 @@
+/* Strokes that draw themselves in. The SVG shape needs pathLength="1". */
+.draw {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	animation: draw-in var(--draw-duration, 220ms) ease-out forwards;
+}
+
+@keyframes draw-in {
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+/* A disc falling into its slot from above the board. --drop-rows = slots it falls past (row + 1);
+   one slot is the disc's own height, so 100% per row. Speeds up like a falling object. */
+.drop {
+	animation: drop calc(120ms + var(--drop-rows, 1) * 40ms) cubic-bezier(0.55, 0, 1, 0.45) both;
+}
+
+@keyframes drop {
+	from {
+		transform: translateY(calc(var(--drop-rows, 1) * -100%));
+	}
+	to {
+		transform: translateY(0);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.draw {
+		animation: none;
+		stroke-dashoffset: 0;
+	}
+	.drop {
+		animation: none;
+	}
+}

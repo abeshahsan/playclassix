@@ -25,6 +25,14 @@ export const GameRegistry: Record<string, GameRegistryEntry> = {
 		icon: "/assets/games/four-in-a-row.svg",
 		iscomPleted: true,
 	},
+	guessTheWord: {
+		id: "guessTheWord",
+		name: "Guess the Word",
+		description: "Find the hidden five-letter word in six guesses. Each letter shows whether it is in the right spot, elsewhere in the word, or not in it.",
+		slug: "guess-the-word",
+		icon: "/assets/games/guess-the-word.svg",
+		iscomPleted: true,
+	},
 	snake: {
 		id: "snake",
 		name: "Snake",

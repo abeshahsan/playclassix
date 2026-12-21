@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <rect width="96" height="96" rx="20" fill="#ffffff"/>
+  <!-- Three guesses of a four-tile word, the last one solved: grey = not in the word, blue = wrong spot, purple = right spot. -->
+  <g fill="#E2E8F0">
+    <rect x="14" y="16" width="15" height="15" rx="3"/><rect x="48" y="16" width="15" height="15" rx="3"/>
+    <rect x="65" y="33" width="15" height="15" rx="3"/>
+  </g>
+  <g fill="#0284C7">
+    <rect x="31" y="16" width="15" height="15" rx="3"/><rect x="48" y="33" width="15" height="15" rx="3"/>
+  </g>
+  <g fill="#6C5CE7">
+    <rect x="65" y="16" width="15" height="15" rx="3"/>
+    <rect x="14" y="33" width="15" height="15" rx="3"/><rect x="31" y="33" width="15" height="15" rx="3"/>
+    <rect x="14" y="50" width="15" height="15" rx="3"/><rect x="31" y="50" width="15" height="15" rx="3"/>
+    <rect x="48" y="50" width="15" height="15" rx="3"/><rect x="65" y="50" width="15" height="15" rx="3"/>
+  </g>
+  <g fill="none" stroke="#E2E8F0" stroke-width="2">
+    <rect x="15" y="68" width="13" height="13" rx="3"/><rect x="32" y="68" width="13" height="13" rx="3"/>
+    <rect x="49" y="68" width="13" height="13" rx="3"/><rect x="66" y="68" width="13" height="13" rx="3"/>
+  </g>
+</svg>

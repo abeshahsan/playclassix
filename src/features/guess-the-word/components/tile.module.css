@@ -1,0 +1,20 @@
+/* Letter marks. Text is --text-inverse: white on the light theme, near-black on the dark one. */
+.correct {
+	background: var(--brand);
+	color: var(--text-inverse);
+}
+
+/* The light theme's accent (#0EA5E9) is too pale for white letters; its hover step (#0284C7) reads well.
+   The dark theme's accent already contrasts with the dark letters. */
+.present {
+	background: var(--accent-hover);
+	color: var(--text-inverse);
+}
+:global(.dark) .present {
+	background: var(--accent);
+}
+
+.absent {
+	background: var(--surface-border);
+	color: var(--text-secondary);
+}

@@ -41,6 +41,14 @@ export const GameRegistry: Record<string, GameRegistryEntry> = {
 		icon: "/assets/games/guess-the-word.svg",
 		iscomPleted: true,
 	},
+	guessTheDrawing: {
+		id: "guessTheDrawing",
+		name: "Guess the Drawing",
+		description: "Watch a sketch being drawn line by line and name it before the time runs out. The sooner you get it, the more points.",
+		slug: "guess-the-drawing",
+		icon: "/assets/games/guess-the-drawing.svg",
+		iscomPleted: true,
+	},
 	snake: {
 		id: "snake",
 		name: "Snake",

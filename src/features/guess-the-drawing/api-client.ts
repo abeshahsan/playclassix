@@ -1,54 +1,15 @@
+import { ApiError, postToGame } from "@/shared/utils/api-request";
 import { GuessTheDrawingReply } from "@/features/guess-the-drawing/types";
 
-/**
- * Error from our API, with a message fit to show the player. `status` is the HTTP status, or 0 when the
- * request never reached the server. `reply` is the server's current game when it sent one.
- */
-export class GuessTheDrawingApiError extends Error {
-	constructor(
-		message: string,
-		readonly status: number,
-		readonly reply?: GuessTheDrawingReply,
-	) {
-		super(message);
-	}
-
-	/** Worth trying again: no connection, or trouble on the server. */
-	get retryable() {
-		return this.status === 0 || this.status >= 500;
-	}
+async function post(path: string, body: unknown, signal?: AbortSignal): Promise<GuessTheDrawingReply> {
+	const { game, stats } = await postToGame<GuessTheDrawingReply>(`guess-the-drawing/${path}`, body, { signal });
+	return { game, stats: stats ?? null };
 }
 
-const NO_CONNECTION = "Can't reach the server. Check your connection and try again.";
-const SERVER_TROUBLE = "Something went wrong on our side. Try again in a moment.";
-
-async function post(path: string, body: unknown, signal?: AbortSignal): Promise<GuessTheDrawingReply> {
-	let response: Response;
-	try {
-		response = await fetch(`/api/games/guess-the-drawing/${path}`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify(body),
-			signal,
-		});
-	} catch (error) {
-		// A cancelled request is not a connection problem; let the caller see the abort.
-		if (signal?.aborted) throw error;
-		throw new GuessTheDrawingApiError(NO_CONNECTION, 0);
-	}
-
-	const data = await response.json().catch(() => ({}));
-	if (!response.ok) {
-		// Our routes send a readable `error`; anything else (a proxy page, a crash) gets a general message.
-		const message =
-			typeof data.error === "string" && data.error ? data.error
-			: response.status >= 500 ? SERVER_TROUBLE
-			: `Request failed (${response.status}).`;
-		throw new GuessTheDrawingApiError(message, response.status, data.game ? { game: data.game, stats: data.stats ?? null } : undefined);
-	}
-	// Cut off or replaced on the way (a hotel's login page, say).
-	if (!data.game?.round) throw new GuessTheDrawingApiError(SERVER_TROUBLE, 500);
-	return { game: data.game, stats: data.stats ?? null };
+/** The server's current game, when it sent one along with the error. */
+export function replyFromError(error: Error): GuessTheDrawingReply | undefined {
+	const reply = error instanceof ApiError ? (error as ApiError<GuessTheDrawingReply>).reply : undefined;
+	return reply?.game ? { game: reply.game, stats: reply.stats ?? null } : undefined;
 }
 
 /** A new game, or the player's unfinished one. */

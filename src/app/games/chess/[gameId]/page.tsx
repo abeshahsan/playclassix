@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useMemo, useRef } from "react";
 import { FiRefreshCw } from "react-icons/fi";
 import { useGamer } from "@/shared/hooks/useGamer";
+import { ApiError } from "@/shared/utils/api-request";
 import { Board, GameActions, GameFrame, MoveList, PlayersBar, StatusLine, WaitingScreen } from "@/features/chess/components";
 import {
 	useChessAction,
@@ -13,7 +14,6 @@ import {
 	useChessMove,
 	useChessRematch,
 } from "@/features/chess/hooks";
-import { ChessApiError } from "@/features/chess/api-client";
 import { colorOf, currentPlayerId, positionAfter } from "@/features/chess/engine";
 import styles from "@/features/chess/components/chess.module.css";
 import { ChessMoveParams } from "@/features/chess/types";
@@ -51,7 +51,7 @@ export default function ChessGamePage() {
 	// The room is gone from the server (expired after a day idle). Any request can be the one that finds out:
 	// a move, a draw offer, a rematch, or a background refetch (window focus, reconnect) while the old board is still on screen.
 	const gone = [gameQuery.error, move.error, action.error, rematch.error].some(
-		(error) => error instanceof ChessApiError && error.status === 404,
+		(error) => error instanceof ApiError && error.status === 404,
 	);
 
 	let playing = false;
@@ -74,7 +74,7 @@ export default function ChessGamePage() {
 		);
 	} else if (gameQuery.isError && !game) {
 		const error = gameQuery.error;
-		const apiError = error instanceof ChessApiError ? error : null;
+		const apiError = error instanceof ApiError ? error : null;
 		body = (
 			<Problem
 				text={apiError?.message ?? "Couldn't load the game. Try again."}
@@ -168,7 +168,7 @@ export default function ChessGamePage() {
 							</Link>
 						</div>
 					)}
-					{rematch.isError && game.status === "completed" && (
+					{rematch.isError && rematch.variables === game.round && game.status === "completed" && (
 						<p
 							className='text-center text-sm text-danger'
 							role='alert'

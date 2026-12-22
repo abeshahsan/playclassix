@@ -2,8 +2,9 @@
 
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { ApiError, retryRequest } from "@/shared/utils/api-request";
 import { GuessTheDrawingReply } from "@/features/guess-the-drawing/types";
-import { GuessTheDrawingApiError, loadGame, nextRound, sendGuess, skipRound, startGame } from "./api-client";
+import { loadGame, nextRound, replyFromError, sendGuess, skipRound, startGame } from "./api-client";
 import { DRAWING_MS, HINT_MS, ROUND_MS } from "./engine/constants";
 
 /** A reply, and when it arrived on this browser's clock: the round's timer counts on from there. */
@@ -43,10 +44,6 @@ function accept(queryClient: QueryClient, data: GuessTheDrawingReply) {
 	queryClient.setQueryData<ReceivedReply>(guessTheDrawingGameKey(data.game.gameId), (current) => newer(current, received(data)));
 }
 
-// By default TanStack Query holds requests back while the browser is offline, without a word to the player.
-// Sending them anyway makes them fail at once, with a message.
-const networkMode = "always";
-
 /** The game lives in the TanStack Query cache; every action's reply writes into the same entry. */
 export function useGuessTheDrawingGame(gameId: string, enabled: boolean) {
 	const queryClient = useQueryClient();
@@ -59,32 +56,35 @@ export function useGuessTheDrawingGame(gameId: string, enabled: boolean) {
 			return newer(queryClient.getQueryData<ReceivedReply>(key), data);
 		},
 		enabled,
-		networkMode,
 		// Only this player changes the game, and every reply updates the cache. Refetch only when coming back
 		// to an old copy (another tab may have played on); the game that "start" put in the cache is used as is.
 		staleTime: 30_000,
 		// Not found / someone else's / no session won't fix themselves; only retry server or network trouble.
-		retry: (count, error) => count < 2 && (!(error instanceof GuessTheDrawingApiError) || error.retryable),
+		retry: retryRequest,
 	});
 }
 
 /** Starts (or resumes) a game; the reply goes straight into the cache, so the game page shows it without asking again. */
 export function useStartGuessTheDrawing() {
 	const queryClient = useQueryClient();
-	return useMutation({ mutationFn: startGame, networkMode, onSuccess: (data) => accept(queryClient, data) });
+	return useMutation({ mutationFn: startGame, onSuccess: (data) => accept(queryClient, data) });
 }
 
 function useGameAction<T>(gameId: string, action: (params: T) => Promise<GuessTheDrawingReply>) {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: action,
-		networkMode,
 		// One at a time, in order: a second guess can be typed and sent while the first is on its way.
 		scope: { id: `guess-the-drawing-${gameId}` },
 		onSuccess: (data) => accept(queryClient, data),
 		// A rejected action may come with the current game (time ran out, another tab played on): catch up with it.
 		onError: (error) => {
-			if (error instanceof GuessTheDrawingApiError && error.reply) accept(queryClient, error.reply);
+			const reply = replyFromError(error);
+			if (reply) accept(queryClient, reply);
+			// It may have counted and only the reply got lost; then this brings the new state.
+			else if (error instanceof ApiError && error.retryable) {
+				queryClient.invalidateQueries({ queryKey: guessTheDrawingGameKey(gameId) });
+			}
 		},
 	});
 }

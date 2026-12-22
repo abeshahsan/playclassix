@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { FiRefreshCw } from "react-icons/fi";
 import { useGamer } from "@/shared/hooks/useGamer";
-import { GuessTheDrawingApiError } from "@/features/guess-the-drawing/api-client";
+import { ApiError } from "@/shared/utils/api-request";
 import { GameFrame, LetterSlots, LiveSketch, Problem, Results, RoundHeader } from "@/features/guess-the-drawing/components";
 import { MAX_GUESS_LENGTH, ROUND_MS } from "@/features/guess-the-drawing/engine/constants";
 import {
@@ -18,7 +18,7 @@ import {
 	useSkipRound,
 	useStartGuessTheDrawing,
 } from "@/features/guess-the-drawing/hooks";
-import { RoundView } from "@/features/guess-the-drawing/types";
+import { RoundView, WrongGuess } from "@/features/guess-the-drawing/types";
 
 const ASK_AGAIN_MS = 3_000;
 const NEW_GAME = "/games/guess-the-drawing/new-game";
@@ -50,7 +50,7 @@ export default function GuessTheDrawingGamePage() {
 			/>
 		);
 	} else if (error) {
-		const final = error instanceof GuessTheDrawingApiError && !error.retryable;
+		const final = error instanceof ApiError && !error.retryable;
 		body = (
 			<Problem
 				text={error.message}
@@ -68,7 +68,7 @@ export default function GuessTheDrawingGamePage() {
 	return <GameFrame>{body}</GameFrame>;
 }
 
-const isGone = (error: unknown) => error instanceof GuessTheDrawingApiError && error.status === 404;
+const isGone = (error: unknown) => error instanceof ApiError && error.status === 404;
 
 const BUTTON =
 	"inline-flex items-center justify-center gap-2 rounded-xl bg-brand px-6 py-3 text-sm font-semibold text-text-inverse hover:bg-brand-hover transition-colors disabled:opacity-60";
@@ -151,7 +151,7 @@ function Play({ data, refresh, gone }: { data: ReceivedReply; refresh: () => voi
 						busy={next.isPending}
 						onClick={() => (game.status === "finished" ? setShowResults(true) : next.mutate(round.index))}
 					/>
-					{next.isError && <ActionError text={next.error.message} />}
+					{next.isError && next.variables === round.index && <ActionError text={next.error.message} />}
 				</>
 			:	<Guessing
 					// A new sketch starts with an empty box and no old message.
@@ -184,8 +184,25 @@ function Guessing({ gameId, round, elapsed, overdue, onGone }: GuessingProps) {
 	const [message, setMessage] = useState<{ text: string; tone: "plain" | "close" | "error" } | null>(null);
 	// The guess the message is about; the ones before it are listed under the box.
 	const [judged, setJudged] = useState<string | null>(null);
+	// Sent, but no answer came back. It may still have counted.
+	const [unanswered, setUnanswered] = useState<string | null>(null);
 
 	const timeUp = elapsed >= ROUND_MS;
+
+	function showJudged(wrong: WrongGuess) {
+		setJudged(wrong.text);
+		setMessage(
+			wrong.close ? { text: `“${wrong.text}” is close`, tone: "close" } : { text: `Not “${wrong.text}”`, tone: "plain" },
+		);
+	}
+
+	// It did count, and only the reply got lost: show the answer after all, and empty the box again.
+	const counted = unanswered !== null && round.wrongGuesses.find((wrong) => wrong.text === unanswered);
+	if (counted) {
+		setUnanswered(null);
+		showJudged(counted);
+		if (text === unanswered) setText("");
+	}
 
 	function fail(error: Error) {
 		if (isGone(error)) onGone();
@@ -209,26 +226,27 @@ function Guessing({ gameId, round, elapsed, overdue, onGone }: GuessingProps) {
 
 	function submit(event: FormEvent) {
 		event.preventDefault();
-		const sent = text.trim();
+		// The same clean-up as on the server, so the two can be compared.
+		const sent = text.trim().replace(/\s+/g, " ");
 		if (!sent || timeUp) return;
 		setText("");
 		setMessage(null);
 		setJudged(null);
+		setUnanswered(null);
 		guess.mutate(
 			{ round: round.index, guess: sent },
 			{
 				onSuccess: (reply) => {
 					const last = reply.game.round.wrongGuesses.at(-1);
 					if (reply.game.round.index !== round.index || reply.game.round.outcome || !last) return;
-					setJudged(last.text);
-					setMessage(
-						last.close ? { text: `“${last.text}” is close`, tone: "close" } : { text: `Not “${last.text}”`, tone: "plain" },
-					);
+					showJudged(last);
 				},
 				onError: (error) => {
 					fail(error);
-					// It never got judged: give the word back, unless the next one is already being typed.
-					if (error instanceof GuessTheDrawingApiError && (error.retryable || error.status === 429)) setText((now) => now || sent);
+					if (!(error instanceof ApiError)) return;
+					// Not judged, as far as we know: give the word back, unless the next one is already being typed.
+					if (error.retryable || error.status === 429) setText((now) => now || sent);
+					if (error.retryable) setUnanswered(sent);
 				},
 			},
 		);

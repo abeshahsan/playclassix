@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { retryRequest } from "@/shared/utils/api-request";
 import { createPusherClient } from "@/shared/utils/pusher-client";
 import { ChessAction, ChessGameRoom, ChessMoveParams, ChessUpdate } from "@/features/chess/types";
 import { chessEngine } from "@/features/chess/engine";
@@ -10,7 +11,7 @@ import {
 	CHESS_PUSHER_AUTH_ENDPOINT,
 	chessChannel,
 } from "@/features/chess/engine/constants";
-import { joinGame, requestRematch, sendAction, sendMove, setLiveSocketId, ChessApiError } from "./api-client";
+import { gameFromError, joinGame, requestRematch, sendAction, sendMove, setLiveSocketId } from "./api-client";
 import { acceptGame, chessGameKey, newer } from "./room-cache";
 
 /** How long a fetched room counts as current; see `useChessGame`. */
@@ -33,7 +34,7 @@ export function useChessGame(gameId: string, enabled: boolean) {
 		// room that "new game" put in the cache without asking again.
 		staleTime: ROOM_FRESH_MS,
 		// Not found / full / no session won't fix themselves; only retry server or network trouble.
-		retry: (count, error) => count < 2 && (!(error instanceof ChessApiError) || error.retryable),
+		retry: retryRequest,
 	});
 
 	// Listen only once we are in the room; someone turned away (game full) must not receive its updates.
@@ -193,7 +194,7 @@ export function useChessMove(gameId: string, playerId: string | undefined) {
 		onError: (error, _vars, context) => {
 			// Undo the guess. Use the server's state if it sent one, else the state before the move.
 			// Same version as the guess is allowed to replace it; only a newer state (e.g. from Pusher) wins.
-			const fallback = error instanceof ChessApiError && error.game ? error.game : context?.previous;
+			const fallback = gameFromError(error) ?? context?.previous;
 			if (fallback) {
 				queryClient.setQueryData<ChessGameRoom>(key, (current) =>
 					current && current.version > fallback.version ? current : fallback,
@@ -216,7 +217,10 @@ export function useChessAction(gameId: string) {
 			sendAction(gameId, action, round),
 		onSuccess: (game) => acceptGame(queryClient, game),
 		onError: (error) => {
-			if (error instanceof ChessApiError && error.game) acceptGame(queryClient, error.game);
+			const game = gameFromError(error);
+			if (game) acceptGame(queryClient, game);
+			// It may have gone through and only the reply got lost; then this brings the new state.
+			queryClient.invalidateQueries({ queryKey: chessGameKey(gameId) });
 		},
 	});
 }
@@ -228,7 +232,10 @@ export function useChessRematch(gameId: string) {
 		mutationFn: (round: number) => requestRematch(gameId, round),
 		onSuccess: (game) => acceptGame(queryClient, game),
 		onError: (error) => {
-			if (error instanceof ChessApiError && error.game) acceptGame(queryClient, error.game);
+			const game = gameFromError(error);
+			if (game) acceptGame(queryClient, game);
+			// The rematch may have started and only the reply got lost; then this brings the new round.
+			queryClient.invalidateQueries({ queryKey: chessGameKey(gameId) });
 		},
 	});
 }

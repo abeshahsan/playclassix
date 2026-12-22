@@ -68,6 +68,11 @@ export function SiteFooter() {
 								</Link>
 							</li>
 							<li>
+								<Link href="/games/chess/new-game" className="text-sm text-text-secondary hover:text-text-primary transition-colors">
+									Chess
+								</Link>
+							</li>
+							<li>
 								<Link href="/games/guess-the-word/new-game" className="text-sm text-text-secondary hover:text-text-primary transition-colors">
 									Guess the Word
 								</Link>

@@ -30,22 +30,37 @@ export function setLiveSocketId(id: string | undefined) {
 const NO_CONNECTION = "Can't reach the server. Check your connection and try again.";
 const SERVER_TROUBLE = "Something went wrong on our side. Try again in a moment.";
 
+/** After this long without a full answer, the request counts as lost and the player can try again. */
+const REQUEST_TIMEOUT_MS = 15_000;
+
 async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+	// Stops the request when the caller cancels it or when it takes too long.
+	const request = new AbortController();
+	const cancel = () => request.abort();
+	if (signal?.aborted) cancel();
+	signal?.addEventListener("abort", cancel, { once: true });
+	const timer = setTimeout(cancel, REQUEST_TIMEOUT_MS);
+
 	let response: Response;
+	let text: string;
 	try {
 		response = await fetch(`/api/games/chess/${path}`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json", ...(liveSocketId && { [SOCKET_ID_HEADER]: liveSocketId }) },
 			body: JSON.stringify(body),
-			signal,
+			signal: request.signal,
 		});
+		text = await response.text();
 	} catch (error) {
 		// A cancelled request is not a connection problem; let the caller see the abort.
 		if (signal?.aborted) throw error;
 		throw new ChessApiError(NO_CONNECTION, 0);
+	} finally {
+		clearTimeout(timer);
+		signal?.removeEventListener("abort", cancel);
 	}
 
-	const data = await response.json().catch(() => ({}));
+	const data = parse(text);
 	if (!response.ok) {
 		// Our routes send a readable `error`; anything else (a proxy page, a crash) gets a general message.
 		const message =
@@ -54,7 +69,18 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
 			: `Request failed (${response.status}).`;
 		throw new ChessApiError(message, response.status, data.game);
 	}
+	// Every good reply carries the room; without it something on the way broke the reply.
+	if (!data.game) throw new ChessApiError(NO_CONNECTION, 0);
 	return data as T;
+}
+
+/** The reply as an object; anything else (an HTML error page, half a reply) becomes `{}`. */
+function parse(text: string) {
+	try {
+		return JSON.parse(text) ?? {};
+	} catch {
+		return {};
+	}
 }
 
 export async function createGame(): Promise<ChessGameRoom> {

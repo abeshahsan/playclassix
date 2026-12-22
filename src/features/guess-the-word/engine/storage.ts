@@ -4,6 +4,7 @@ import {
 	GUESS_THE_WORD_CURRENT_KEY_PREFIX,
 	GUESS_THE_WORD_GAME_KEY_PREFIX,
 	GUESS_THE_WORD_GAME_TTL,
+	GUESS_THE_WORD_OLD_STATS_KEY_PREFIX,
 	GUESS_THE_WORD_STATS_KEY_PREFIX,
 	GUESS_THE_WORD_STATS_TTL,
 } from "./constants";
@@ -76,6 +77,16 @@ async function getStats(playerId: string): Promise<GuessTheWordStats> {
 	return parse<GuessTheWordStats>(await redisInstance.get(statsKey(playerId))) ?? emptyStats();
 }
 
+/**
+ * Copies stats saved under the raw cookie to the public id, once. The old copy stays until it expires.
+ * Call before the player's first game under the public id can end.
+ */
+async function adoptOldStats(playerId: string, secretId: string): Promise<void> {
+	if (await redisInstance.get(statsKey(playerId))) return;
+	const old = parse<GuessTheWordStats>(await redisInstance.get(`${GUESS_THE_WORD_OLD_STATS_KEY_PREFIX}${secretId}`));
+	if (old) await redisInstance.set(statsKey(playerId), JSON.stringify(old), GUESS_THE_WORD_STATS_TTL);
+}
+
 /** Counts a finished game in the player's stats. Call once per game: the request whose guess ended it. */
 async function addToStats(game: GuessTheWordGame): Promise<GuessTheWordStats> {
 	const key = statsKey(game.playerId);
@@ -95,4 +106,4 @@ async function addToStats(game: GuessTheWordGame): Promise<GuessTheWordStats> {
 	throw new Error(`stats kept changing during an update (${UPDATE_TRIES} tries)`);
 }
 
-export const guessTheWordStorage = { create, get, getCurrent, update, getStats, addToStats };
+export const guessTheWordStorage = { create, get, getCurrent, update, getStats, adoptOldStats, addToStats };

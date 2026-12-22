@@ -5,7 +5,7 @@ import { GAME_NOT_FOUND_MESSAGE, ticTacToeRoute } from "@/features/tic-tac-toe/r
 
 /**
  * Pusher asks here before letting a browser into a room's presence channel.
- * Only the room's two players get in; the user id Pusher shares is the cookie player id.
+ * Only the room's two players get in; the user id Pusher shares is the public player id.
  */
 export const POST = ticTacToeRoute("pusher-auth", async (request, ctx) => {
 	// pusher-js sends a form body: socket_id=…&channel_name=…

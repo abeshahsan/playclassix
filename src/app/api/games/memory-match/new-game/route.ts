@@ -1,18 +1,17 @@
 import { memoryMatchEngine } from "@/features/memory-match/engine";
 import { memoryMatchStorage } from "@/features/memory-match/engine/storage";
-import { cookies } from "next/headers";
-import { getAvatarPath } from "@/shared/utils/avatar";
+import { getPlayerFromCookies } from "@/shared/utils/player-from-cookies";
 import { MemoryMatchGameDifficulty } from "@/features/memory-match/types";
 
 export async function POST(request: Request) {
 	const gameId = crypto.randomUUID();
 	const { difficulty } = (await request.json()) as { difficulty: MemoryMatchGameDifficulty };
 
-	const cookieStore = await cookies();
-	const userId = cookieStore.get("uid")?.value || crypto.randomUUID();
-	const username = cookieStore.get("username")?.value || "Player";
-	const avatarNumber = cookieStore.get("avatarNumber")?.value;
-	const avatar = avatarNumber ? getAvatarPath(parseInt(avatarNumber)) : "/assets/avatars/avatar-1.svg";
+	const player = await getPlayerFromCookies();
+	if (!player) {
+		return Response.json({ error: "Your session is missing. Reload the page and try again." }, { status: 401 });
+	}
+	const { id: userId, username, avatar } = player;
 
 	const game = memoryMatchEngine.createGame({
 		gameId,

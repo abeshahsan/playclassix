@@ -5,7 +5,7 @@ import { GAME_NOT_FOUND_MESSAGE, fourInARowRoute } from "@/features/four-in-a-ro
 
 /**
  * Pusher asks here before letting a browser into a room's presence channel.
- * Only the room's two players get in; the user id Pusher shares is the cookie player id.
+ * Only the room's two players get in; the user id Pusher shares is the public player id.
  */
 export const POST = fourInARowRoute("pusher-auth", async (request, ctx) => {
 	// pusher-js sends a form body: socket_id=…&channel_name=…

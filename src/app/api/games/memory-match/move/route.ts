@@ -1,9 +1,17 @@
 import { pusher } from "@/shared/utils/pusher";
 import { memoryMatchStorage, memoryMatchStatsStorage } from "@/features/memory-match/engine/storage";
 import { memoryMatchEngine } from "@/features/memory-match/engine";
+import { getPlayerFromCookies } from "@/shared/utils/player-from-cookies";
 
 export async function POST(request: Request) {
-	const { gameId, cardId, userId } = await request.json();
+	const { gameId, cardId } = await request.json();
+
+	// The player comes from the cookie, never from the request body.
+	const player = await getPlayerFromCookies();
+	if (!player) {
+		return Response.json({ error: "Your session is missing. Reload the page and try again." }, { status: 401 });
+	}
+	const userId = player.id;
 
 	const game = await memoryMatchStorage.get(gameId);
 

@@ -47,7 +47,7 @@ export function useCardClickHandler() {
 			optimisticFlipCard(id);
 
 			try {
-				await sendMoveMutation.mutateAsync({ cardId: id, gameId, userId: gamer.id });
+				await sendMoveMutation.mutateAsync({ cardId: id, gameId });
 			} catch {
 				rollbackOptimisticFlip(previousState);
 				setError("Failed to make move. Please try again.");

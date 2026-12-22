@@ -10,7 +10,6 @@ export function useCreateGame() {
 
 export function useSendMove() {
 	return useMutation({
-		mutationFn: ({ cardId, gameId, userId }: { cardId: number; gameId: string; userId: string }) =>
-			sendMove(cardId, gameId, userId),
+		mutationFn: ({ cardId, gameId }: { cardId: number; gameId: string }) => sendMove(cardId, gameId),
 	});
 }

@@ -45,13 +45,12 @@ export async function createGame(difficulty: MemoryMatchGameDifficulty, signal?:
 export async function sendMove(
 	cardId: number, 
 	gameId: string, 
-	userId: string, 
 	signal?: AbortSignal
 ): Promise<void> {
 	const response = await fetch("/api/games/memory-match/move", {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ cardId, gameId, userId }),
+		body: JSON.stringify({ cardId, gameId }),
 		signal,
 	});
 	

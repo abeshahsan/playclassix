@@ -7,7 +7,7 @@ export function GameFrame({ children }: { children: React.ReactNode }) {
 		<div
 			className='min-h-screen bg-bg-primary px-3 py-4 sm:px-4 sm:py-8'
 			style={{
-				backgroundImage: "url(/assets/ui/game-bg-tile-400.png)",
+				backgroundImage: "url(/assets/ui/game-bg-tile-800.webp)",
 				backgroundSize: "400px 400px",
 				backgroundRepeat: "repeat",
 			}}

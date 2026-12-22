@@ -25,6 +25,14 @@ export const GameRegistry: Record<string, GameRegistryEntry> = {
 		icon: "/assets/games/four-in-a-row.svg",
 		iscomPleted: true,
 	},
+	chess: {
+		id: "chess",
+		name: "Chess",
+		description: "The two-player classic with the full standard rules. Checkmate the king to win.",
+		slug: "chess",
+		icon: "/assets/games/chess.svg",
+		iscomPleted: true,
+	},
 	guessTheWord: {
 		id: "guessTheWord",
 		name: "Guess the Word",

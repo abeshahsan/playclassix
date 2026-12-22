@@ -151,7 +151,7 @@ export default function MemoryMatchGamePage() {
 		<div
 			className={`min-h-screen bg-bg-primary ${layout.padding} px-3 sm:px-4`}
 			style={{
-				backgroundImage: "url(/assets/ui/game-bg-tile-400.png)",
+				backgroundImage: "url(/assets/ui/game-bg-tile-800.webp)",
 				backgroundSize: "400px 400px",
 				backgroundRepeat: "repeat",
 			}}

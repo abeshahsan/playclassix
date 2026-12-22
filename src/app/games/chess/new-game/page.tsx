@@ -1,15 +1,24 @@
 "use client";
 
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { FiPlay, FiRefreshCw } from "react-icons/fi";
-import { GameFrame, Piece } from "@/features/chess/components";
-import { useCreateChessGame } from "@/features/chess/hooks";
+// From their own files: the index and hooks.ts bring the whole chess engine along.
+import { GameFrame } from "@/features/chess/components/game-frame";
+import { Piece } from "@/features/chess/components/piece";
+import { useCreateChessGame } from "@/features/chess/use-create-game";
 
 export default function NewChessGamePage() {
 	const router = useRouter();
 	const create = useCreateChessGame();
 	// Stays busy after success too, while the router moves to the game.
 	const busy = create.isPending || create.isSuccess;
+
+	// Fetch the game page's code (with the chess engine) in the background, so Start game opens it at once.
+	// `router.prefetch` doesn't do that: it fetches the route, not its scripts. A failure doesn't matter here.
+	useEffect(() => {
+		import("../[gameId]/page").catch(() => {});
+	}, []);
 
 	function start() {
 		create.mutate(undefined, {

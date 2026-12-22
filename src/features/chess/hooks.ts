@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPusherClient } from "@/shared/utils/pusher-client";
 import { ChessAction, ChessGameRoom, ChessMoveParams, ChessUpdate } from "@/features/chess/types";
 import { chessEngine } from "@/features/chess/engine";
@@ -10,21 +10,11 @@ import {
 	CHESS_PUSHER_AUTH_ENDPOINT,
 	chessChannel,
 } from "@/features/chess/engine/constants";
-import { createGame, joinGame, requestRematch, sendAction, sendMove, setLiveSocketId, ChessApiError } from "./api-client";
+import { joinGame, requestRematch, sendAction, sendMove, setLiveSocketId, ChessApiError } from "./api-client";
+import { acceptGame, chessGameKey, newer } from "./room-cache";
 
 /** How long a fetched room counts as current; see `useChessGame`. */
 const ROOM_FRESH_MS = 30_000;
-
-export const chessGameKey = (gameId: string) => ["chess", "game", gameId] as const;
-
-/** Keep whichever state is newer. Pusher events, refetches and move responses can arrive in any order. */
-function newer(current: ChessGameRoom | undefined, incoming: ChessGameRoom): ChessGameRoom {
-	return !current || incoming.version > current.version ? incoming : current;
-}
-
-function acceptGame(queryClient: QueryClient, game: ChessGameRoom) {
-	queryClient.setQueryData<ChessGameRoom>(chessGameKey(game.gameId), (current) => newer(current, game));
-}
 
 /**
  * The room state lives in the TanStack Query cache. The query joins the room (or rejoins after a refresh);
@@ -179,12 +169,6 @@ export function useOpponentOffline(onlineIds: Set<string> | null, opponentId: st
 	}, [absent]);
 
 	return absent && offline;
-}
-
-/** The new room goes straight into the cache, so the game page shows it without asking the server again. */
-export function useCreateChessGame() {
-	const queryClient = useQueryClient();
-	return useMutation({ mutationFn: createGame, onSuccess: (game) => acceptGame(queryClient, game) });
 }
 
 export function useChessMove(gameId: string, playerId: string | undefined) {

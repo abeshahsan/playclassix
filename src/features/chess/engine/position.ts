@@ -132,26 +132,39 @@ export function positionAfter(moves: readonly string[]): ChessPosition {
 	return replay.position;
 }
 
+/**
+ * Every legal move. The public `chess.moves({ verbose: true })` also writes the notation and two whole
+ * positions for each move, which takes about 40 times as long, and this runs after every move. So this reads
+ * the private list behind it; that is why package.json pins the chess.js version, and a test compares the two.
+ */
+const legalMovesIn = (chess: Chess): LegalMove[] =>
+	(chess["_moves"]() as { from: number; to: number; promotion?: string }[]).map((move) => ({
+		from: squareName(move.from),
+		to: squareName(move.to),
+		...(move.promotion && { promotion: move.promotion as ChessPromotion }),
+	}));
+
+/** chess.js numbers squares in rows of 16: 0 = a8, 7 = h8, 16 = a7. */
+const squareName = (square: number) => squareAt((square >> 4) * 8 + (square & 15));
+
 function describe({ chess, fen, repetitions, captured, notation }: Replay): ChessPosition {
 	const board = chess
 		.board()
 		.flat()
 		.map((piece) => piece && { type: piece.type, color: COLOR[piece.color] });
+	const legalMoves = legalMovesIn(chess);
+	const check = chess.isCheck();
 	return {
 		board,
 		turn: COLOR[chess.turn()],
 		fen,
-		check: chess.isCheck(),
-		checkmate: chess.isCheckmate(),
-		stalemate: chess.isStalemate(),
+		check,
+		checkmate: check && legalMoves.length === 0,
+		stalemate: !check && legalMoves.length === 0,
 		deadPosition: chess.isInsufficientMaterial() || isLockedForGood(board),
 		repetitions,
 		quietPlies: Number(fen.split(" ")[4]),
-		legalMoves: chess.moves({ verbose: true }).map((move) => ({
-			from: move.from,
-			to: move.to,
-			...(move.promotion && { promotion: move.promotion as ChessPromotion }),
-		})),
+		legalMoves,
 		captured: { white: [...captured.white], black: [...captured.black] },
 		notation: [...notation],
 	};

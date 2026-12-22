@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { GameFrame } from "@/features/chess/components";
+import { GameFrame } from "@/features/chess/components/game-frame";
 
 /** Shown if a Chess screen crashes while rendering. The game itself is safe on the server. */
 export default function ChessError({ error }: { error: Error & { digest?: string } }) {

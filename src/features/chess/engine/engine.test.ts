@@ -437,6 +437,36 @@ test("a room too big for a live message sends only its version", () => {
 	assert.deepEqual(updateMessage({ ...game, moves: Array(2000).fill("e7e8q") }), { version: game.version });
 });
 
+// The engine reads a private list in chess.js (see legalMovesIn); if an update changes it, this fails.
+test("legal moves, check, mate and stalemate are the ones chess.js gives", () => {
+	let seed = 5;
+	const random = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+	const promotions = new Set<string>();
+	for (let round = 0; round < 5; round++) {
+		const chess = new Chess();
+		const moves: string[] = [];
+		for (;;) {
+			const position = positionAfter(moves);
+			const expected = chess.moves({ verbose: true });
+			assert.equal(
+				position.legalMoves.map(({ from, to, promotion = "" }) => from + to + promotion).join(" "),
+				expected.map((move) => move.lan).join(" "),
+			);
+			assert.deepEqual(
+				[position.check, position.checkmate, position.stalemate],
+				[chess.isCheck(), chess.isCheckmate(), chess.isStalemate()],
+			);
+			for (const move of expected) if (move.promotion) promotions.add(move.promotion);
+			if (!expected.length || moves.length === 150) break;
+			// Pawn moves twice as likely, so that some get through to the last rank.
+			const pawns = expected.filter((move) => move.piece === "p");
+			const from = pawns.length && random() < 0.5 ? pawns : expected;
+			moves.push(chess.move(from[Math.floor(random() * from.length)]).lan);
+		}
+	}
+	assert.equal(promotions.size, 4);
+});
+
 // Published move counts (chessprogramming.org/Perft_Results): one wrong rule anywhere changes them.
 const PERFT: [string, string, number, number][] = [
 	["start", "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", 4, 197281],

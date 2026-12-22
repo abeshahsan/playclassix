@@ -21,7 +21,8 @@ export const POST = fourInARowRoute("rematch", async (request, ctx) => {
 	if (!result.success) {
 		const notPlayer = result.error.type === "not_a_player";
 		return Response.json(
-			{ error: notPlayer ? "You're not a player in this game." : "A rematch can't start yet.", game },
+			// Only a player gets the room back with the error.
+			notPlayer ? { error: "You're not a player in this game." } : { error: "A rematch can't start yet.", game },
 			{ status: notPlayer ? 403 : 409 },
 		);
 	}

@@ -12,7 +12,7 @@ import {
 	useFourInARowMove,
 	useFourInARowRematch,
 } from "@/features/four-in-a-row/hooks";
-import { FourInARowApiError } from "@/features/four-in-a-row/api-client";
+import { ApiError } from "@/shared/utils/api-request";
 import { discOf } from "@/features/four-in-a-row/engine";
 
 
@@ -46,7 +46,7 @@ export default function FourInARowGamePage() {
 	// The room is gone from the server (expired after 2 h idle). Any request can be the one that finds out:
 	// a move, a rematch, or a background refetch (window focus, reconnect) while the old board is still on screen.
 	const gone = [gameQuery.error, move.error, rematch.error].some(
-		(error) => error instanceof FourInARowApiError && error.status === 404,
+		(error) => error instanceof ApiError && error.status === 404,
 	);
 
 	let body: React.ReactNode;
@@ -68,7 +68,7 @@ export default function FourInARowGamePage() {
 		);
 	} else if (gameQuery.isError && !game) {
 		const error = gameQuery.error;
-		const apiError = error instanceof FourInARowApiError ? error : null;
+		const apiError = error instanceof ApiError ? error : null;
 		body = (
 			<Problem
 				text={apiError?.message ?? "Couldn't load the game. Try again."}

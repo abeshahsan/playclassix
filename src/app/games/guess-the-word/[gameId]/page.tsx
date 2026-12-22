@@ -7,7 +7,8 @@ import { FiRefreshCw } from "react-icons/fi";
 import { useGamer } from "@/shared/hooks/useGamer";
 import { Board, GameFrame, Keyboard, KeyboardKey, Legend, Stats } from "@/features/guess-the-word/components";
 import { useGuessTheWordGame, useGuessTheWordGuess, useStartGuessTheWord } from "@/features/guess-the-word/hooks";
-import { GuessTheWordApiError } from "@/features/guess-the-word/api-client";
+import { replyFromError } from "@/features/guess-the-word/api-client";
+import { ApiError } from "@/shared/utils/api-request";
 import { letterMarks } from "@/features/guess-the-word/engine";
 import { WORD_LENGTH } from "@/features/guess-the-word/engine/constants";
 
@@ -54,7 +55,7 @@ export default function GuessTheWordGamePage() {
 						// Another tab played on: the board has caught up (new version). Carry the typed word over
 						// to it, so Enter sends it again.
 						onError: (error) => {
-							const caughtUp = error instanceof GuessTheWordApiError ? error.reply?.game : undefined;
+							const caughtUp = replyFromError(error)?.game;
 							if (caughtUp && caughtUp.version !== game.version) setDraft({ version: caughtUp.version, text: typed });
 						},
 					},
@@ -104,7 +105,7 @@ export default function GuessTheWordGamePage() {
 
 	// The game is gone from the server (expired after a day without a guess). A guess or a background
 	// refetch can be the one that finds out while the old board is still on screen.
-	const gone = [gameQuery.error, guess.error].some((error) => error instanceof GuessTheWordApiError && error.status === 404);
+	const gone = [gameQuery.error, guess.error].some((error) => error instanceof ApiError && error.status === 404);
 
 	let body: React.ReactNode;
 
@@ -124,7 +125,7 @@ export default function GuessTheWordGamePage() {
 		);
 	} else if (gameQuery.isError && !game) {
 		const error = gameQuery.error;
-		const apiError = error instanceof GuessTheWordApiError ? error : null;
+		const apiError = error instanceof ApiError ? error : null;
 		body = (
 			<Problem
 				text={apiError?.message ?? "Couldn't load the game. Try again."}
@@ -142,7 +143,9 @@ export default function GuessTheWordGamePage() {
 		body = <p className='py-10 text-center text-text-secondary'>Loading game…</p>;
 	} else {
 		// Stays until the next key press (which clears it), also when the board has caught up with another tab.
-		const guessError = guess.isError ? guess.error.message : null;
+		// Not when the guess turned out to have counted: the reply got lost, and the board has moved on since.
+		const counted = guess.error instanceof ApiError && guess.error.retryable && guess.variables?.version !== game.version;
+		const guessError = guess.isError && !counted ? guess.error.message : null;
 		const message = notice ?? guessError;
 		const guessCount = game.guesses.length;
 

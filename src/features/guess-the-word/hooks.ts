@@ -1,8 +1,9 @@
 "use client";
 
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError, retryRequest } from "@/shared/utils/api-request";
 import { GuessTheWordReply } from "@/features/guess-the-word/types";
-import { GuessTheWordApiError, loadGame, sendGuess, startGame } from "./api-client";
+import { loadGame, replyFromError, sendGuess, startGame } from "./api-client";
 
 export const guessTheWordGameKey = (gameId: string) => ["guess-the-word", "game", gameId] as const;
 
@@ -28,7 +29,7 @@ export function useGuessTheWordGame(gameId: string, enabled: boolean) {
 		// back to an old copy (another tab may have played on); the game that "start" put in the cache is used as is.
 		staleTime: 30_000,
 		// Not found / someone else's / no session won't fix themselves; only retry server or network trouble.
-		retry: (count, error) => count < 2 && (!(error instanceof GuessTheWordApiError) || error.retryable),
+		retry: retryRequest,
 	});
 }
 
@@ -46,7 +47,12 @@ export function useGuessTheWordGuess(gameId: string) {
 		onSuccess: (data) => accept(queryClient, data),
 		// A rejected guess may come with the current game (another tab played on): catch up with it.
 		onError: (error) => {
-			if (error instanceof GuessTheWordApiError && error.reply) accept(queryClient, error.reply);
+			const reply = replyFromError(error);
+			if (reply) accept(queryClient, reply);
+			// The guess may have counted and only the reply got lost; then this brings the new row.
+			else if (error instanceof ApiError && error.retryable) {
+				queryClient.invalidateQueries({ queryKey: guessTheWordGameKey(gameId) });
+			}
 		},
 	});
 }

@@ -26,7 +26,8 @@ export async function getPlayerFromCookies(): Promise<CookiePlayer | null> {
 	const avatarNumber = parseInt(store.get("avatarNumber")?.value ?? "", 10);
 	return {
 		id: publicPlayerId(uid),
-		username: store.get("username")?.value || "Player",
+		// The form allows 20 characters, but a cookie can be edited, and this name goes to the opponent's screen.
+		username: store.get("username")?.value.trim().slice(0, 20) || "Player",
 		avatar: Number.isInteger(avatarNumber) ? getAvatarPath(avatarNumber) : "/assets/avatars/avatar-1.svg",
 	};
 }

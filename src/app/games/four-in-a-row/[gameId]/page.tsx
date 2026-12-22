@@ -138,7 +138,7 @@ export default function FourInARowGamePage() {
 						</Link>
 					</div>
 				)}
-				{rematch.isError && game.status === "completed" && (
+				{rematch.isError && rematch.variables === game.round && game.status === "completed" && (
 					<p
 						className='text-center text-sm text-danger'
 						role='alert'

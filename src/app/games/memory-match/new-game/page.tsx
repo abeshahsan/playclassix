@@ -1,32 +1,20 @@
 "use client";
 
-import { GameCreationError, GameCreationLoading, NewGameForm } from "@/features/memory-match/components";
-import { useMemoryMatchGameStore } from "@/features/memory-match/store";
-import { MemoryMatchGameDifficulty } from "@/features/memory-match/types";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { useCreateGame } from "@/features/memory-match/hooks/useGameMutations";
+import { useState } from "react";
+import { GameCreationLoading, NewGameForm, Problem } from "@/features/memory-match/components";
+import { useCreateMemoryMatchGame } from "@/features/memory-match/hooks";
+import { MemoryMatchGameDifficulty } from "@/features/memory-match/types";
 
-export default function NewGamePage() {
+export default function NewMemoryMatchGamePage() {
 	const router = useRouter();
-	const [error, setError] = useState<string | null>(null);
 	const [difficulty, setDifficulty] = useState<MemoryMatchGameDifficulty>("medium");
-	const { resetGame } = useMemoryMatchGameStore();
-	const createGameMutation = useCreateGame();
+	const create = useCreateMemoryMatchGame();
 
-	useEffect(() => {
-		resetGame();
-	}, [resetGame]);
-
-	async function handleCreateGame() {
-		setError(null);
-
-		try {
-			const gameId = await createGameMutation.mutateAsync(difficulty);
-			router.push(`/games/memory-match/${gameId}`);
-		} catch (err: any) {
-			setError(err.message || "An unexpected error occurred.");
-		}
+	function start() {
+		create.mutate(difficulty, {
+			onSuccess: (game) => router.push(`/games/memory-match/${game.gameId}`),
+		});
 	}
 
 	return (
@@ -35,17 +23,18 @@ export default function NewGamePage() {
 				className='w-full max-w-md p-8 bg-surface backdrop-blur-sm rounded-2xl border border-surface-border mx-4 text-center'
 				style={{ boxShadow: "var(--shadow-xl)" }}
 			>
-				{!createGameMutation.isPending && !error ?
-					<NewGameForm
+				{/* Stays on "Setting up" after success too, while the router moves to the game. */}
+				{create.isPending || create.isSuccess ?
+					<GameCreationLoading />
+				: create.isError ?
+					<Problem
+						text={`Couldn't create the game. ${create.error.message}`}
+						action={{ label: "Try again", onClick: start }}
+					/>
+				:	<NewGameForm
 						difficulty={difficulty}
 						onDifficultyChange={setDifficulty}
-						onStartGame={handleCreateGame}
-					/>
-				: createGameMutation.isPending ?
-					<GameCreationLoading />
-				:	<GameCreationError
-						error={error!}
-						onRetry={handleCreateGame}
+						onStartGame={start}
 					/>
 				}
 			</div>

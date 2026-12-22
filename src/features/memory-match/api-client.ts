@@ -1,79 +1,31 @@
-import { MemoryMatchGameRoom, MemoryMatchGameDifficulty, PlayerStats } from "@/features/memory-match/types";
+import { ApiError, postToGame } from "@/shared/utils/api-request";
+import { MemoryMatchGameDifficulty, MemoryMatchView } from "@/features/memory-match/types";
+import { SOCKET_ID_HEADER } from "@/features/memory-match/engine/constants";
 
-export async function joinGame(gameId: string, signal?: AbortSignal): Promise<MemoryMatchGameRoom> {
-	const response = await fetch("/api/games/memory-match/join-game", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ gameId }),
+let liveSocketId: string | undefined;
+
+/** Set by the live connection while it is connected; requests then tell the server to skip this socket. */
+export function setLiveSocketId(id: string | undefined) {
+	liveSocketId = id;
+}
+
+async function post(path: string, body: unknown, signal?: AbortSignal): Promise<MemoryMatchView> {
+	const { game } = await postToGame<{ game: MemoryMatchView }>(`memory-match/${path}`, body, {
 		signal,
+		headers: liveSocketId ? { [SOCKET_ID_HEADER]: liveSocketId } : undefined,
 	});
-
-	if (!response.ok) {
-		throw new Error("Failed to join game");
-	}
-
-	const { game } = await response.json();
-	
-	if (!game) {
-		throw new Error("No game data received");
-	}
-
 	return game;
 }
 
-export async function createGame(difficulty: MemoryMatchGameDifficulty, signal?: AbortSignal): Promise<string> {
-	const response = await fetch("/api/games/memory-match/new-game", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ difficulty }),
-		signal,
-	});
-
-	if (!response.ok) {
-		throw new Error("Failed to create a new game");
-	}
-
-	const data = await response.json();
-
-	if (!data.gameId) {
-		throw new Error("Game ID was not returned from the server");
-	}
-
-	return data.gameId;
+/** The server's current room, when it sent one along with the error. */
+export function gameFromError(error: Error): MemoryMatchView | undefined {
+	return error instanceof ApiError ? (error as ApiError<{ game: MemoryMatchView }>).reply?.game : undefined;
 }
 
-export async function sendMove(
-	cardId: number, 
-	gameId: string, 
-	signal?: AbortSignal
-): Promise<void> {
-	const response = await fetch("/api/games/memory-match/move", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ cardId, gameId }),
-		signal,
-	});
-	
-	if (!response.ok) {
-		const errorData = await response.json().catch(() => ({ error: "Unknown error" }));
-		throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
-	}
-}
+export const createGame = (difficulty: MemoryMatchGameDifficulty) => post("new-game", { difficulty });
 
-export async function fetchPlayerStats(
-	player1Id: string, 
-	player2Id: string, 
-	signal?: AbortSignal
-): Promise<PlayerStats> {
-	const response = await fetch(
-		`/api/games/memory-match/player-stats?player1Id=${player1Id}&player2Id=${player2Id}`,
-		{ signal }
-	);
-	
-	if (!response.ok) {
-		throw new Error("Failed to fetch player stats");
-	}
+export const joinGame = (gameId: string, signal?: AbortSignal) => post("join-game", { gameId }, signal);
 
-	const data = await response.json();
-	return data.stats;
-}
+export const sendMove = (gameId: string, cardId: number, version: number) => post("move", { gameId, cardId, version });
+
+export const requestRematch = (gameId: string, round: number) => post("rematch", { gameId, round });

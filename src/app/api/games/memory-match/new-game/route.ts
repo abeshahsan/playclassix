@@ -1,29 +1,23 @@
-import { memoryMatchEngine } from "@/features/memory-match/engine";
+import { isDifficulty, memoryMatchEngine } from "@/features/memory-match/engine";
 import { memoryMatchStorage } from "@/features/memory-match/engine/storage";
-import { getPlayerFromCookies } from "@/shared/utils/player-from-cookies";
-import { MemoryMatchGameDifficulty } from "@/features/memory-match/types";
+import { memoryMatchRoute, readBody, reply } from "@/features/memory-match/route-handler";
 
-export async function POST(request: Request) {
-	const gameId = crypto.randomUUID();
-	const { difficulty } = (await request.json()) as { difficulty: MemoryMatchGameDifficulty };
-
-	const player = await getPlayerFromCookies();
-	if (!player) {
-		return Response.json({ error: "Your session is missing. Reload the page and try again." }, { status: 401 });
+export const POST = memoryMatchRoute("new-game", async (request, ctx) => {
+	const { difficulty } = await readBody(request);
+	if (!isDifficulty(difficulty)) {
+		return Response.json({ error: "Choose easy, medium or hard." }, { status: 400 });
 	}
-	const { id: userId, username, avatar } = player;
 
+	const { player } = ctx;
 	const game = memoryMatchEngine.createGame({
-		gameId,
-		hostId: userId,
-		hostUsername: username,
-		hostAvatar: avatar,
+		gameId: crypto.randomUUID(),
+		hostId: player.id,
+		hostUsername: player.username,
+		hostAvatar: player.avatar,
 		difficulty,
 	});
+	ctx.gameId = game.gameId;
 	await memoryMatchStorage.save(game);
 
-	return new Response(JSON.stringify({ gameId, game }), {
-		status: 200,
-		headers: { "Content-Type": "application/json" },
-	});
-}
+	return reply(game);
+});

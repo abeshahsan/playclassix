@@ -46,7 +46,7 @@ Perfect for casual gaming sessions with friends, PlayClassix eliminates the need
 | **Framework** | [Next.js 16](https://nextjs.org/) with App Router & React Server Components |
 | **Language** | [TypeScript 5](https://www.typescriptlang.org/) with strict mode |
 | **Styling** | [Tailwind CSS 4](https://tailwindcss.com/) with custom design system |
-| **State Management** | [Zustand](https://zustand-demo.pmnd.rs/) for client state |
+| **State Management** | [TanStack Query](https://tanstack.com/query) for game state in the browser |
 | **Database** | [Upstash Redis](https://upstash.com/) for game state & session stats |
 | **Real-Time** | [Pusher](https://pusher.com/) for WebSocket-based multiplayer sync |
 | **Icons** | [React Icons](https://react-icons.github.io/react-icons/) (Feather set) |
@@ -60,7 +60,7 @@ Perfect for casual gaming sessions with friends, PlayClassix eliminates the need
 
 ### Memory Match (Completed)
 A classic memory card game reimagined for real-time multiplayer:
-- 16-card grid with fruit-themed illustrations
+- 16, 24 or 32 cards: easy, medium, hard
 - 2-player competitive gameplay
 - Real-time score tracking and turn indicators
 - Session-based statistics (W/L/D records)
@@ -83,7 +83,7 @@ PlayClassix follows a **modern Next.js App Router architecture** with clear sepa
 ┌─────────────────────────────────────────────────────────┐
 │                      Client Layer                       │
 │  - React Components (Server + Client Components)        │
-│  - Zustand Stores (Local State)                         │
+│  - TanStack Query (Game State)                          │
 │  - Custom Hooks (Business Logic)                        │
 └────────────────────────────┬────────────────────────────┘
                              │
@@ -251,33 +251,18 @@ playclassix/
 
 Games are stored with a 2-hour TTL:
 ```typescript
-// Key pattern: game:memory-match:{gameId}
-await redis.set(`game:memory-match:${gameId}`, JSON.stringify(gameState), "EX", 7200);
+// Key pattern: game:memory-match:v2:{gameId}
+await redis.set(`game:memory-match:v2:${gameId}`, JSON.stringify(gameState), "EX", 7200);
 ```
 
-Player stats use sorted pair keys:
-```typescript
-// Key pattern: player-stats:{player1Id}:{player2Id}
-// IDs are sorted to ensure consistency
-const key = [player1Id, player2Id].sort().join(":");
-```
+Wins and draws are part of the room, so a rematch keeps them. Pictures of face-down cards never leave the server.
 
 ### Optimistic Updates
 
 1. Client flips card immediately
 2. Send move to server
-3. On success: Pusher broadcasts to all players
-4. On failure: Rollback local state + show error
-
-```typescript
-const previousState = { ...gameRoom };
-optimisticFlipCard(cardId);  // Immediate UI update
-
-const success = await sendMove(cardId, gameId, userId);
-if (!success) {
-  rollbackOptimisticFlip(previousState);  // Revert on error
-}
-```
+3. On success: the reply has the new state; Pusher sends it to the other player
+4. On failure (no connection, no answer in 15 s): the move is taken back, with a message
 
 ### Preventing Race Conditions
 

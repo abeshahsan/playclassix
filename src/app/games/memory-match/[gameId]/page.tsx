@@ -1,37 +1,125 @@
 "use client";
 
-import { fetchGamer } from "@/shared/hooks/useGamer";
+import { useParams } from "next/navigation";
+import { useCallback, useEffect, useRef } from "react";
 import {
 	Card,
+	ConnectionNotice,
 	GameCompleteModal,
-	GameError,
 	GameStatusBar,
 	LoadingGame,
+	Notice,
+	Panel,
+	Problem,
+	ProblemAction,
 	WaitingScreen,
 } from "@/features/memory-match/components";
-import { useCardClickHandler, useJoinOrFetchGame, useSetUpPusherClient } from "@/features/memory-match/hooks";
-import { useMemoryMatchGameStore } from "@/features/memory-match/store";
-import { MemoryMatchCard } from "@/features/memory-match/types";
-import { useQuery } from "@tanstack/react-query";
+import { cardImage, MEMORY_MATCH_CARD_SLUGS } from "@/features/memory-match/engine/constants";
+import {
+	useMemoryMatchGame,
+	useMemoryMatchMove,
+	useMemoryMatchRematch,
+	useOpponentOffline,
+	useShowingPair,
+} from "@/features/memory-match/hooks";
+import { useGamer } from "@/shared/hooks/useGamer";
+import { ApiError } from "@/shared/utils/api-request";
 
-export default function MemoryMatchMainPage() {
-	const { gameRoom, isMyTurn, isProcessing, isWon, error } = useMemoryMatchGameStore();
+const NEW_GAME: ProblemAction = { label: "Start a new game", href: "/games/memory-match/new-game" };
+const RELOAD: ProblemAction = { label: "Reload", onClick: () => window.location.reload() };
 
-	const { data: gamer } = useQuery({
-		queryKey: ["gamer"],
-		queryFn: async ({ signal }) => fetchGamer({ signal }),
-	});
+export default function MemoryMatchGamePage() {
+	const gameId = useParams<{ gameId: string }>().gameId;
+	const { data: gamer, isPending: gamerPending } = useGamer();
+	const myId = gamer?.id;
 
-	useJoinOrFetchGame();
-	useSetUpPusherClient();
-	const handleCardClick = useCardClickHandler();
+	const { query: gameQuery, connectionLost, onlineIds, liveFailed } = useMemoryMatchGame(gameId, !!myId);
+	const move = useMemoryMatchMove(gameId);
+	const rematch = useMemoryMatchRematch(gameId);
+	const game = gameQuery.data;
+	const opponentId = game?.players.find((p) => p.id !== myId)?.id;
+	const opponentOffline = useOpponentOffline(onlineIds, opponentId, connectionLost);
+	const showingPair = useShowingPair(game);
 
-	if (!gameRoom) return <LoadingGame error={error} />;
+	const canPlay =
+		!!game && !!myId && game.status === "in-progress" && game.currentTurn === myId && !move.isPending && !showingPair;
 
-	if (gameRoom.status === "waiting") return <WaitingScreen gameRoom={gameRoom} />;
+	// `move.isPending` only changes on the next render; a fast double click lands before that.
+	// The ref blocks a second move at once.
+	const moving = useRef(false);
+	const { mutate } = move;
+	const play = useCallback(
+		(cardId: number) => {
+			if (!game || !canPlay || moving.current) return;
+			moving.current = true;
+			mutate({ cardId, version: game.version }, { onSettled: () => (moving.current = false) });
+		},
+		[game, canPlay, mutate],
+	);
+
+	// A card's picture is only known once it's turned over. With all of them in the browser's cache (about
+	// 100 KB, the same for every game), it shows at once.
+	const loaded = !!game;
+	useEffect(() => {
+		if (!loaded) return;
+		for (const word of MEMORY_MATCH_CARD_SLUGS) new Image().src = cardImage(word);
+	}, [loaded]);
+
+	// The room is gone from the server (expired after 2 h idle). Any request can be the one that finds out:
+	// a move, a rematch, or a background refetch while the old board is still on screen.
+	const gone = [gameQuery.error, move.error, rematch.error].some(
+		(error) => error instanceof ApiError && error.status === 404,
+	);
+
+	let problem: { text: string; action: ProblemAction } | null = null;
+	if (!gamerPending && !myId) {
+		problem = { text: "Couldn't load your player. Check your connection and reload the page.", action: RELOAD };
+	} else if (gone && game) {
+		// Seen before, so it expired. (A link that never worked falls to the load error below.)
+		problem = { text: "This game has expired. Games end after 2 hours without a move.", action: NEW_GAME };
+	} else if (gameQuery.isError && !game) {
+		const apiError = gameQuery.error instanceof ApiError ? gameQuery.error : null;
+		problem = {
+			text: apiError?.message ?? "Couldn't load the game. Try again.",
+			action:
+				// Connection or server trouble may pass; anything else (gone, full) needs a different game.
+				!apiError || apiError.retryable ?
+					{ label: "Try again", onClick: () => gameQuery.refetch(), busy: gameQuery.isFetching }
+				: apiError.status === 401 ? RELOAD
+				: NEW_GAME,
+		};
+	}
+	if (problem) {
+		return (
+			<Panel>
+				<Problem {...problem} />
+			</Panel>
+		);
+	}
+
+	if (!game || !myId) return <LoadingGame />;
+
+	const notice = (
+		<ConnectionNotice
+			lost={connectionLost}
+			failed={liveFailed}
+		/>
+	);
+	if (game.status === "waiting") {
+		return (
+			<WaitingScreen
+				game={game}
+				notice={notice}
+			/>
+		);
+	}
+
+	// Two cards that didn't match stay open for a moment; until then it still counts as the last player's turn.
+	const mismatch = showingPair && game.lastPair && !game.lastPair.matched ? game.lastPair : null;
+	const turnId = mismatch ? (game.players.find((p) => p.id !== game.currentTurn)?.id ?? game.currentTurn) : game.currentTurn;
 
 	// Dynamic styling based on number of cards
-	const cardCount = gameRoom.cards.length;
+	const cardCount = game.cards.length;
 	const getLayoutClasses = () => {
 		if (cardCount <= 16) {
 			// Easy: 16 cards (4x4)
@@ -83,36 +171,54 @@ export default function MemoryMatchMainPage() {
 					<div className='w-16' />
 				</div>
 
+				{notice}
+
 				<GameStatusBar
-					gameRoom={gameRoom}
-					gamer={gamer!}
-					isMyTurn={isMyTurn}
-					isWon={isWon}
+					game={game}
+					myId={myId}
+					turnId={turnId}
+					opponentOffline={opponentOffline}
 				/>
 
-				<GameError message={error} />
+				{/* Only while the board is still the one the failed move was made on. */}
+				{move.isError && move.variables?.version === game.version && (
+					<Notice
+						tone='danger'
+						role='alert'
+					>
+						{move.error.message}
+					</Notice>
+				)}
 
 				{/* Card Grid */}
 				<div
 					className={`grid grid-cols-4 ${layout.grid}`}
 					style={{ perspective: "1000px" }}
 				>
-					{gameRoom.cards.map((card: MemoryMatchCard) => (
-						<Card
-							key={card.id}
-							card={card}
-							isMyTurn={isMyTurn}
-							isProcessing={isProcessing}
-							handleCardClick={handleCardClick}
-						/>
-					))}
+					{game.cards.map((card) => {
+						const shown = mismatch ? mismatch.cards.indexOf(card.id) : -1;
+						return (
+							<Card
+								// New cards every round, so nothing is left of the last round's pictures.
+								key={`${game.round}-${card.id}`}
+								id={card.id}
+								word={mismatch && shown >= 0 ? mismatch.words[shown] : card.word}
+								open={card.isFlipped || card.isMatched || shown >= 0}
+								matched={card.isMatched}
+								canPlay={canPlay}
+								onPlay={play}
+							/>
+						);
+					})}
 				</div>
 
-				{/* Game Complete Modal */}
-				{isWon && (
+				{game.status === "completed" && !showingPair && (
 					<GameCompleteModal
-						gameRoom={gameRoom}
-						gamer={gamer!}
+						game={game}
+						myId={myId}
+						onRematch={() => rematch.mutate(game.round)}
+						rematchPending={rematch.isPending}
+						rematchError={rematch.isError && rematch.variables === game.round ? rematch.error.message : null}
 					/>
 				)}
 			</div>

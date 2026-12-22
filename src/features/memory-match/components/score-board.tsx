@@ -1,31 +1,24 @@
-import { ScoreBoardPlayers } from "@/features/memory-match/components/score-board-players";
-import { TurnIndicator } from "@/features/memory-match/components/turn-indicator";
-import { MemoryMatchGameRoom } from "@/features/memory-match/types";
-import { Gamer } from "@/shared/types";
-import { useParams } from "next/navigation";
-import { FiHash } from "react-icons/fi";
 import { memo } from "react";
+import { FiHash } from "react-icons/fi";
+import { MemoryMatchView } from "@/features/memory-match/types";
+import { ScoreBoardPlayers } from "./score-board-players";
+import { TurnIndicator } from "./turn-indicator";
 
-function GameStatusBarComponent({
-	gameRoom,
-	gamer,
-	isMyTurn,
-	isWon,
-}: {
-	gameRoom: MemoryMatchGameRoom;
-	gamer: Gamer;
-	isMyTurn: boolean;
-	isWon: boolean;
-}) {
-	const params = useParams();
-	const gameId = params.gameId as string;
+interface GameStatusBarProps {
+	game: MemoryMatchView;
+	myId: string;
+	/** Whose turn to show; it stays with the last player until the cards they turned over have been seen. */
+	turnId: string;
+	opponentOffline: boolean;
+}
 
+function GameStatusBarComponent({ game, myId, turnId, opponentOffline }: GameStatusBarProps) {
 	// Compact mode for larger card counts
-	const cardCount = gameRoom.cards.length;
-	const isCompact = cardCount > 16;
+	const isCompact = game.cards.length > 16;
 	const padding = isCompact ? "p-3" : "p-4";
 	const marginBottom = isCompact ? "mb-3" : "mb-4 sm:mb-6";
 	const innerSpacing = isCompact ? "mb-2" : "mb-3";
+	const opponent = game.players.find((p) => p.id !== myId);
 
 	return (
 		<div
@@ -35,24 +28,28 @@ function GameStatusBarComponent({
 			<div className={`flex justify-between items-center ${innerSpacing}`}>
 				<div className='text-sm'>
 					<span className='font-semibold text-text-secondary'>Moves: </span>
-					<span className='text-lg font-bold text-brand-text'>{gameRoom.moves}</span>
+					<span className='text-lg font-bold text-brand-text'>{game.moves}</span>
 				</div>
 				<div className='text-sm inline-flex items-center gap-1'>
 					<FiHash className='w-3 h-3 text-text-tertiary' />
-					<span className='text-xs font-mono text-text-tertiary'>{gameId.slice(0, 8)}</span>
+					<span className='text-xs font-mono text-text-tertiary'>{game.gameId.slice(0, 8)}</span>
 				</div>
 			</div>
 
 			<ScoreBoardPlayers
-				players={gameRoom.players}
-				gamer={gamer}
-				currentTurn={gameRoom.currentTurn}
+				players={game.players}
+				myId={myId}
+				turnId={turnId}
+				opponentOffline={opponentOffline}
 			/>
 
-			<TurnIndicator
-				isMyTurn={isMyTurn}
-				isWon={isWon}
-			/>
+			{game.status === "in-progress" && (
+				<TurnIndicator
+					isMyTurn={turnId === myId}
+					opponentName={opponent?.username ?? "your opponent"}
+					opponentOffline={opponentOffline}
+				/>
+			)}
 		</div>
 	);
 }

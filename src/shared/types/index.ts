@@ -26,20 +26,6 @@ export type MoveResult<TGame extends BaseGame> =
 	| { success: false; error: MoveError }
 	| { success: true; game: TGame; metadata?: Record<string, unknown> };
 
-export interface PlayerStats {
-	player1Id: string;
-	player2Id: string;
-	player1Stats: IndividualPlayerStats;
-	player2Stats: IndividualPlayerStats;
-	gamesPlayed: number;
-}
-
-export interface IndividualPlayerStats {
-	wins: number;
-	losses: number;
-	draws: number;
-}
-
 export interface GameEngine<
 	TGame extends BaseGame,
 	TCreateParams extends GameCreateParams,
@@ -71,12 +57,6 @@ export interface GameStorage<TGame extends BaseGame> {
 	get(gameId: string): Promise<TGame | null>;
 	
 	delete(gameId: string): Promise<void>;
-}
-
-export interface PlayerStatsStorage {
-	get(player1Id: string, player2Id: string): Promise<import("@/shared/types").PlayerStats>;
-	
-	update(winnerId: string | null, player1Id: string, player2Id: string): Promise<void>;
 }
 
 export interface Gamer {

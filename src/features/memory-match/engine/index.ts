@@ -1,12 +1,13 @@
 import { GameEngine, MoveResult } from "@/shared/types";
 import {
-    MemoryMatchCard,
-    MemoryMatchCreateParams,
-    MemoryMatchGameDifficulty,
-    MemoryMatchGameRoom,
-    MemoryMatchMoveError,
-    MemoryMatchMoveParams,
-    MemoryMatchPlayer
+	MemoryMatchCard,
+	MemoryMatchCreateParams,
+	MemoryMatchGameDifficulty,
+	MemoryMatchGameRoom,
+	MemoryMatchMoveErrorType,
+	MemoryMatchMoveParams,
+	MemoryMatchPlayer,
+	MemoryMatchView,
 } from "@/features/memory-match/types";
 import { MEMORY_MATCH_CARD_SLUGS, MEMORY_MATCH_DIFFICULTY_CARD_COUNT, MEMORY_MATCH_MAX_PLAYERS } from "./constants";
 
@@ -19,52 +20,60 @@ function shuffleArray<T>(array: T[]): T[] {
 	return shuffled;
 }
 
-function pickRandomSlugs(count: number): string[] {
-	return shuffleArray(MEMORY_MATCH_CARD_SLUGS).slice(0, count);
+export function isDifficulty(value: unknown): value is MemoryMatchGameDifficulty {
+	return typeof value === "string" && Object.hasOwn(MEMORY_MATCH_DIFFICULTY_CARD_COUNT, value);
 }
 
 export function generateMemoryMatchCards(difficulty: MemoryMatchGameDifficulty): MemoryMatchCard[] {
-	const pairCount = MEMORY_MATCH_DIFFICULTY_CARD_COUNT[difficulty];
-	const chosenSlugs = pickRandomSlugs(pairCount);
-	const pairedSlugs = [...chosenSlugs, ...chosenSlugs];
-	const shuffledSlugs = shuffleArray(pairedSlugs);
+	const words = shuffleArray(MEMORY_MATCH_CARD_SLUGS).slice(0, MEMORY_MATCH_DIFFICULTY_CARD_COUNT[difficulty]);
+	return shuffleArray([...words, ...words]).map((word, id) => ({ id, word, isFlipped: false, isMatched: false }));
+}
 
-	return shuffledSlugs.map((slug, index) => ({
-		id: index,
-		word: slug,
-		image: `/assets/cards/card-${slug}-200x280.webp`,
-		isFlipped: false,
-		isMatched: false,
-	}));
+function otherPlayerId(game: MemoryMatchGameRoom, playerId: string): string {
+	return game.players.find((p) => p.id !== playerId)?.id ?? playerId;
+}
+
+function fail(type: MemoryMatchMoveErrorType): MoveResult<MemoryMatchGameRoom> {
+	return { success: false, error: { type } };
+}
+
+/** The room as the players may see it: a card that is face down goes out without its picture. */
+export function toView(game: MemoryMatchGameRoom): MemoryMatchView {
+	return {
+		...game,
+		cards: game.cards.map((card) => (card.isFlipped || card.isMatched ? card : { ...card, word: null })),
+	};
 }
 
 function createGame(params: MemoryMatchCreateParams): MemoryMatchGameRoom {
-	const cards = generateMemoryMatchCards(params.difficulty);
 	const host: MemoryMatchPlayer = {
 		id: params.hostId,
 		username: params.hostUsername,
-		score: 0,
 		avatar: params.hostAvatar,
+		score: 0,
+		wins: 0,
 	};
 
 	return {
-		cards,
-		difficulty: params.difficulty,
 		gameId: params.gameId,
-		players: [host],
-		currentTurn: params.hostId,
-		status: "waiting",
-		moves: 0,
 		hostId: params.hostId,
+		players: [host],
+		status: "waiting",
 		createdAt: Date.now(),
+		difficulty: params.difficulty,
+		cards: generateMemoryMatchCards(params.difficulty),
+		firstPlayerId: params.hostId,
+		currentTurn: params.hostId,
+		moves: 0,
+		lastPair: null,
+		draws: 0,
+		round: 1,
+		version: 1,
 	};
 }
 
 function canJoinGame(game: MemoryMatchGameRoom, playerId: string): boolean {
-	if (game.players.some((p) => p.id === playerId)) {
-		return true;
-	}
-
+	if (game.players.some((p) => p.id === playerId)) return true;
 	return game.players.length < MEMORY_MATCH_MAX_PLAYERS;
 }
 
@@ -74,136 +83,106 @@ function addPlayerToGame(
 	playerUsername: string,
 	playerAvatar: string,
 ): MemoryMatchGameRoom {
-	if (game.players.some((p) => p.id === playerId)) {
-		return game;
-	}
+	if (!canJoinGame(game, playerId) || game.players.some((p) => p.id === playerId)) return game;
 
-	const newPlayer: MemoryMatchPlayer = { id: playerId, username: playerUsername, score: 0, avatar: playerAvatar };
-	const updatedPlayers = [...game.players, newPlayer];
-	const shouldStart = updatedPlayers.length === MEMORY_MATCH_MAX_PLAYERS;
+	const players = [
+		...game.players,
+		{ id: playerId, username: playerUsername, avatar: playerAvatar, score: 0, wins: 0 },
+	];
+	const full = players.length === MEMORY_MATCH_MAX_PLAYERS;
 
-	return {
-		...game,
-		players: updatedPlayers,
-		status: shouldStart ? "in-progress" : game.status,
-	};
+	return { ...game, players, status: full ? "in-progress" : game.status, version: game.version + 1 };
 }
 
-function isGameExpired(game: MemoryMatchGameRoom, ttlSeconds: number): boolean {
-	const expirationTime = game.createdAt + ttlSeconds * 1000;
-	return Date.now() > expirationTime;
-}
-
-function validateMove(game: MemoryMatchGameRoom, cardId: number, userId: string): MemoryMatchMoveError | null {
-	if (game.status !== "in-progress") {
-		return { type: "game_not_in_progress" };
-	}
-
-	if (game.currentTurn !== userId) {
-		return { type: "not_your_turn" };
-	}
-
-	const card = game.cards[cardId];
-	if (!card || card.isFlipped || card.isMatched) {
-		return { type: "invalid_card" };
-	}
-
-	return null;
-}
-
+/** Turns one card over. The second card of a turn decides: a pair stays open and the player goes on, else the turn passes. */
 function processMove(
 	game: MemoryMatchGameRoom,
 	move: MemoryMatchMoveParams,
 	playerId: string,
 ): MoveResult<MemoryMatchGameRoom> {
-	const validationError = validateMove(game, move.cardId, playerId);
-	if (validationError) {
-		return { success: false, error: validationError };
+	if (!game.players.some((p) => p.id === playerId)) return fail("not_a_player");
+	if (game.status !== "in-progress") return fail("game_not_in_progress");
+	if (move.version !== game.version) return fail("stale_move");
+	if (game.currentTurn !== playerId) return fail("not_your_turn");
+	if (!Number.isInteger(move.cardId) || !game.cards[move.cardId]) return fail("invalid_card");
+	const second = game.cards[move.cardId];
+	if (second.isFlipped || second.isMatched) return fail("card_open");
+
+	const next: MemoryMatchGameRoom = { ...game, lastPair: null, version: game.version + 1 };
+	const first = game.cards.find((c) => c.isFlipped && !c.isMatched);
+
+	if (!first) {
+		next.cards = game.cards.map((c) => (c.id === second.id ? { ...c, isFlipped: true } : c));
+		return { success: true, game: next };
 	}
 
-	const updatedGame = { ...game, cards: [...game.cards] };
-	updatedGame.cards[move.cardId] = { ...updatedGame.cards[move.cardId], isFlipped: true };
+	const matched = first.word === second.word;
+	next.moves = game.moves + 1;
+	next.lastPair = { cards: [first.id, second.id], words: [first.word, second.word], matched };
+	next.cards = game.cards.map((c) =>
+		c.id === first.id || c.id === second.id ? { ...c, isFlipped: matched, isMatched: matched } : c,
+	);
 
-	const flippedCardIds = updatedGame.cards
-		.map((c, index) => (c.isFlipped && !c.isMatched ? index : -1))
-		.filter((id) => id !== -1);
-
-	if (flippedCardIds.length < 2) {
-		return {
-			success: true,
-			game: updatedGame,
-			metadata: {
-				needsMatchEvaluation: false,
-			},
-		};
+	if (!matched) {
+		next.currentTurn = otherPlayerId(game, playerId);
+		return { success: true, game: next };
 	}
 
-	updatedGame.moves++;
-	const [first, second] = flippedCardIds;
-	const matchFound = updatedGame.cards[first].word === updatedGame.cards[second].word;
-
-	if (matchFound) {
-		updatedGame.cards[first] = { ...updatedGame.cards[first], isMatched: true };
-		updatedGame.cards[second] = { ...updatedGame.cards[second], isMatched: true };
-
-		const updatedPlayers = [...updatedGame.players];
-		const playerIndex = updatedPlayers.findIndex((p) => p.id === playerId);
-		if (playerIndex !== -1) {
-			updatedPlayers[playerIndex] = {
-				...updatedPlayers[playerIndex],
-				score: updatedPlayers[playerIndex].score + 1,
-			};
-		}
-		updatedGame.players = updatedPlayers;
-
-		const allMatched = updatedGame.cards.every((c) => c.isMatched);
-		if (allMatched) {
-			updatedGame.status = "completed";
-		}
-
-		let winner: string | null | undefined;
-		if (allMatched && updatedGame.players.length === 2) {
-			const [p1, p2] = updatedGame.players;
-			winner =
-				p1.score > p2.score ? p1.id
-				: p2.score > p1.score ? p2.id
-				: null;
-		}
-
-		return {
-			success: true,
-			game: updatedGame,
-			metadata: {
-				needsMatchEvaluation: true,
-				flippedCardIds,
-				matchFound: true,
-				winner,
-			},
-		};
+	next.players = game.players.map((p) => (p.id === playerId ? { ...p, score: p.score + 1 } : p));
+	if (next.cards.every((c) => c.isMatched)) {
+		next.status = "completed";
+		const winner = winnerOf(next.players);
+		if (winner) next.players = next.players.map((p) => (p.id === winner.id ? { ...p, wins: p.wins + 1 } : p));
+		else next.draws = game.draws + 1;
 	}
+	return { success: true, game: next };
+}
 
-	updatedGame.cards[first] = { ...updatedGame.cards[first], isFlipped: false };
-	updatedGame.cards[second] = { ...updatedGame.cards[second], isFlipped: false };
+/** The player with more pairs, or null when both have the same. */
+export function winnerOf(players: MemoryMatchPlayer[]): MemoryMatchPlayer | null {
+	const [a, b] = players;
+	if (!a || !b || a.score === b.score) return null;
+	return a.score > b.score ? a : b;
+}
 
-	const currentIdx = updatedGame.players.findIndex((p) => p.id === updatedGame.currentTurn);
-	const nextIdx = (currentIdx + 1) % updatedGame.players.length;
-	updatedGame.currentTurn = updatedGame.players[nextIdx].id;
+/**
+ * Starts the next round in the same room with new cards. The player who went second starts.
+ * `round` is the round the requester saw end; if a rematch already happened, nothing changes.
+ */
+function startRematch(game: MemoryMatchGameRoom, playerId: string, round: number): MoveResult<MemoryMatchGameRoom> {
+	if (!game.players.some((p) => p.id === playerId)) return fail("not_a_player");
+	if (round !== game.round) return { success: true, game };
+	if (game.status !== "completed") return fail("game_not_in_progress");
 
+	const firstPlayerId = otherPlayerId(game, game.firstPlayerId);
 	return {
 		success: true,
-		game: updatedGame,
-		metadata: {
-			needsMatchEvaluation: true,
-			flippedCardIds,
-			matchFound: false,
+		game: {
+			...game,
+			status: "in-progress",
+			players: game.players.map((p) => ({ ...p, score: 0 })),
+			cards: generateMemoryMatchCards(game.difficulty),
+			firstPlayerId,
+			currentTurn: firstPlayerId,
+			moves: 0,
+			lastPair: null,
+			round: game.round + 1,
+			version: game.version + 1,
 		},
 	};
 }
 
-export const memoryMatchEngine: GameEngine<MemoryMatchGameRoom, MemoryMatchCreateParams, MemoryMatchMoveParams> = {
+function isGameExpired(game: MemoryMatchGameRoom, ttlSeconds: number): boolean {
+	return Date.now() > game.createdAt + ttlSeconds * 1000;
+}
+
+export const memoryMatchEngine: GameEngine<MemoryMatchGameRoom, MemoryMatchCreateParams, MemoryMatchMoveParams> & {
+	startRematch: typeof startRematch;
+} = {
 	createGame,
 	canJoinGame,
 	addPlayerToGame,
 	processMove,
+	startRematch,
 	isGameExpired,
 };

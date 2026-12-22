@@ -1,16 +1,28 @@
-import { MemoryMatchGameRoom } from "@/features/memory-match/types";
-import { useState, memo } from "react";
+import { MemoryMatchView } from "@/features/memory-match/types";
+import { useRef, useState, memo } from "react";
 import { FiCheck, FiCopy, FiUsers } from "react-icons/fi";
 
-function WaitingScreenComponent({ gameRoom }: { gameRoom: MemoryMatchGameRoom }) {
-	const [isCopied, setIsCopied] = useState(false);
+function WaitingScreenComponent({ game, notice }: { game: MemoryMatchView; notice?: React.ReactNode }) {
+	const [copy, setCopy] = useState<"idle" | "copied" | "manual">("idle");
+	const link = useRef<HTMLElement>(null);
 
-	function handleClipboardCopy() {
-		if (typeof window !== "undefined") {
-			navigator.clipboard.writeText(window.location.href);
-			setIsCopied(true);
-			setTimeout(() => setIsCopied(false), 2000);
+	async function copyLink() {
+		// The clipboard API exists only on https and localhost (a phone on the LAN at http://192.168… has none),
+		// so fall back to the older copy command on the selected text, and last to copying by hand.
+		let done = false;
+		try {
+			await navigator.clipboard.writeText(window.location.href);
+			done = true;
+		} catch {
+			if (link.current) window.getSelection()?.selectAllChildren(link.current);
+			try {
+				done = document.execCommand("copy");
+			} catch {
+				done = false;
+			}
 		}
+		setCopy(done ? "copied" : "manual");
+		if (done) setTimeout(() => setCopy("idle"), 2000);
 	}
 
 	return (
@@ -25,6 +37,7 @@ function WaitingScreenComponent({ gameRoom }: { gameRoom: MemoryMatchGameRoom })
 			/>
 
 			<div className='max-w-lg mx-auto'>
+				{notice}
 				<div className='bg-surface backdrop-blur-sm p-8 rounded-2xl border border-surface-border text-center' style={{ boxShadow: 'var(--shadow-xl)' }}>
 					{/* Game logo */}
 					{/* eslint-disable-next-line @next/next/no-img-element */}
@@ -56,18 +69,22 @@ function WaitingScreenComponent({ gameRoom }: { gameRoom: MemoryMatchGameRoom })
 
 					{/* Link display */}
 					<div className='bg-bg-tertiary p-3 rounded-lg mb-4 border border-surface-border'>
-						<code className='text-sm text-brand-text break-all'>
+						<code
+							ref={link}
+							className='text-sm text-brand-text break-all'
+						>
 							{typeof window !== "undefined" ? window.location.href : ""}
 						</code>
 					</div>
 
 					{/* Copy button */}
 					<button
-						onClick={handleClipboardCopy}
+						type='button'
+						onClick={copyLink}
 						className='inline-flex items-center gap-2 px-6 py-3 bg-brand text-text-inverse rounded-xl font-semibold hover:bg-brand-hover transition-all active:scale-95'
 						style={{ boxShadow: 'var(--shadow-brand)' }}
 					>
-						{isCopied ?
+						{copy === "copied" ?
 							<>
 								<FiCheck className='w-4 h-4' />
 								Copied!
@@ -79,6 +96,16 @@ function WaitingScreenComponent({ gameRoom }: { gameRoom: MemoryMatchGameRoom })
 						}
 					</button>
 
+					{copy === "manual" && (
+						<p
+							className='mt-4 text-sm text-text-secondary'
+							role='status'
+							data-copy-manual
+						>
+							This browser didn&apos;t allow copying. The link is selected: press Ctrl+C, or long-press it on a phone.
+						</p>
+					)}
+
 					{/* Players section */}
 					<div className='mt-8 pt-6 border-t border-surface-border'>
 						<div className='flex items-center justify-center gap-2 mb-4'>
@@ -86,7 +113,7 @@ function WaitingScreenComponent({ gameRoom }: { gameRoom: MemoryMatchGameRoom })
 							<h3 className='text-sm font-semibold text-text-secondary uppercase tracking-wider'>Players</h3>
 						</div>
 						<div className='space-y-2'>
-							{gameRoom.players.map((player, index) => (
+							{game.players.map((player, index) => (
 								<div
 									key={player.id}
 									className='flex items-center gap-3 bg-bg-tertiary p-3 rounded-lg border border-surface-border'
@@ -99,14 +126,14 @@ function WaitingScreenComponent({ gameRoom }: { gameRoom: MemoryMatchGameRoom })
 									/>
 									<div className='flex-1'>
 										<span className='font-medium text-text-primary block'>
-											{player.username} {player.id === gameRoom.hostId && "(Host)"}
+											{player.username} {player.id === game.hostId && "(Host)"}
 										</span>
 										<span className='text-xs text-text-tertiary'>Player {index + 1}</span>
 									</div>
 								</div>
 							))}
 							{/* Empty slot for Player 2 */}
-							{gameRoom.players.length < 2 && (
+							{game.players.length < 2 && (
 								<div className='flex items-center justify-center bg-bg-secondary p-3 rounded-lg border border-dashed border-surface-border'>
 									<span className='text-sm text-text-tertiary italic'>Waiting for opponent...</span>
 								</div>

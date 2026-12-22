@@ -1,23 +1,53 @@
-import { BaseGame, BasePlayer, MoveResult } from "@/shared/types";
+import { BaseGame, BasePlayer } from "@/shared/types";
 
-export type MemoryMatchPlayer = BasePlayer;
+export type MemoryMatchGameDifficulty = "easy" | "medium" | "hard";
+
+/** `score` = pairs found this round. */
+export interface MemoryMatchPlayer extends BasePlayer {
+	/** Rounds won in this room. */
+	wins: number;
+}
 
 export interface MemoryMatchCard {
 	id: number;
 	word: string;
-	image: string;
 	isFlipped: boolean;
 	isMatched: boolean;
 }
 
-export type MemoryMatchGameDifficulty = "easy" | "medium" | "hard";
+/** The two cards turned over last. Both players get to see them, also when they didn't match and are face down again. */
+export interface MemoryMatchPair {
+	cards: [number, number];
+	words: [string, string];
+	matched: boolean;
+}
 
+/** A room as stored on the server, with every card's picture. Never send it out as is; see `toView`. */
 export interface MemoryMatchGameRoom extends BaseGame {
-	difficulty: MemoryMatchGameDifficulty;
-	cards: Array<MemoryMatchCard>;
 	players: MemoryMatchPlayer[];
+	difficulty: MemoryMatchGameDifficulty;
+	cards: MemoryMatchCard[];
+	/** Who starts this round. Swaps every round. */
+	firstPlayerId: string;
 	currentTurn: string;
 	moves: number;
+	/** Set by the second card of a turn; null after any other change. */
+	lastPair: MemoryMatchPair | null;
+	/** Rounds that ended in a draw. */
+	draws: number;
+	round: number;
+	/** Goes up on every change. Clients keep the highest one they have seen. */
+	version: number;
+}
+
+/** A card as the browser gets it: `word` is null while the card is face down. */
+export interface MemoryMatchCardView extends Omit<MemoryMatchCard, "word"> {
+	word: string | null;
+}
+
+/** What the browser gets: the room without the pictures of the cards that are face down. */
+export interface MemoryMatchView extends Omit<MemoryMatchGameRoom, "cards"> {
+	cards: MemoryMatchCardView[];
 }
 
 export interface MemoryMatchCreateParams {
@@ -30,39 +60,14 @@ export interface MemoryMatchCreateParams {
 
 export interface MemoryMatchMoveParams {
 	cardId: number;
-	userId: string;
+	/** Version the client saw when it moved; a mismatch means the move is stale. */
+	version: number;
 }
 
-export type MemoryMatchMoveError =
-	| { type: "game_not_in_progress" }
-	| { type: "not_your_turn" }
-	| { type: "invalid_card" };
-
-export type MemoryMatchMoveResult = MoveResult<MemoryMatchGameRoom> & {
-	success: true;
-	metadata?: {
-		needsMatchEvaluation: boolean;
-		flippedCardIds?: number[];
-		matchFound?: boolean;
-		winner?: string | null;
-	};
-};
-
-export interface IndividualPlayerStats {
-	wins: number;
-	losses: number;
-	draws: number;
-}
-
-export interface PlayerStats {
-	player1Id: string;
-	player2Id: string;
-	player1Stats: IndividualPlayerStats;
-	player2Stats: IndividualPlayerStats;
-	gamesPlayed: number;
-}
-
-export interface PlayerMatchup {
-	player1Id: string;
-	player2Id: string;
-}
+export type MemoryMatchMoveErrorType =
+	| "game_not_in_progress"
+	| "not_a_player"
+	| "not_your_turn"
+	| "invalid_card"
+	| "card_open"
+	| "stale_move";

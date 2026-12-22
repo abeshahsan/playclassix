@@ -1,81 +1,40 @@
-import { pusher } from "@/shared/utils/pusher";
-import { memoryMatchStorage, memoryMatchStatsStorage } from "@/features/memory-match/engine/storage";
 import { memoryMatchEngine } from "@/features/memory-match/engine";
-import { getPlayerFromCookies } from "@/shared/utils/player-from-cookies";
+import { memoryMatchStorage } from "@/features/memory-match/engine/storage";
+import { publishGameAfterReply } from "@/features/memory-match/engine/publish";
+import { GAME_NOT_FOUND_MESSAGE, memoryMatchRoute, readBody, reply } from "@/features/memory-match/route-handler";
 
-export async function POST(request: Request) {
-	const { gameId, cardId } = await request.json();
+const ERRORS: Record<string, { message: string; status: number }> = {
+	game_not_in_progress: { message: "This round is over.", status: 409 },
+	not_a_player: { message: "You're not a player in this game.", status: 403 },
+	not_your_turn: { message: "It's not your turn.", status: 409 },
+	invalid_card: { message: "That isn't a card on the board.", status: 400 },
+	card_open: { message: "That card is already open.", status: 409 },
+	stale_move: { message: "The board changed before your move arrived. Try again.", status: 409 },
+};
 
-	// The player comes from the cookie, never from the request body.
-	const player = await getPlayerFromCookies();
-	if (!player) {
-		return Response.json({ error: "Your session is missing. Reload the page and try again." }, { status: 401 });
+export const POST = memoryMatchRoute("move", async (request, ctx) => {
+	const { gameId, cardId, version } = await readBody(request);
+	if (typeof gameId !== "string" || typeof cardId !== "number" || typeof version !== "number") {
+		return Response.json({ error: "gameId, cardId and version are required" }, { status: 400 });
 	}
-	const userId = player.id;
+	ctx.gameId = gameId;
 
-	const game = await memoryMatchStorage.get(gameId);
+	const outcome = await memoryMatchStorage.update(gameId, (game) => {
+		const result = memoryMatchEngine.processMove(game, { cardId, version }, ctx.player.id);
+		return { save: result.success ? result.game : null, result: { result, game } };
+	});
+	if (!outcome) return Response.json({ error: GAME_NOT_FOUND_MESSAGE }, { status: 404 });
 
-	if (!game) {
-		return Response.json({ error: "Game not found" }, { status: 404 });
-	}
-
-	const result = memoryMatchEngine.processMove(game, { cardId, userId }, userId);
-
+	const { result, game } = outcome.result;
 	if (!result.success) {
-		const errorMessages: Record<string, string> = {
-			game_not_in_progress: "Game is not in progress",
-			not_your_turn: "Not your turn",
-			invalid_card: "Invalid move",
-		};
-		return Response.json(
-			{ error: errorMessages[result.error.type] || "Unknown error" },
-			{ status: result.error.type === "not_your_turn" ? 403 : 400 }
-		);
+		const error = ERRORS[result.error.type] ?? { message: "That move isn't allowed.", status: 400 };
+		// Only a player gets the room back with the error.
+		const isPlayer = game.players.some((p) => p.id === ctx.player.id);
+		if (!isPlayer) return Response.json({ error: error.message }, { status: error.status });
+		return reply(game, { status: error.status, error: error.message });
 	}
 
-	const updatedGame = result.game;
-	const metadata = result.metadata as {
-		needsMatchEvaluation: boolean;
-		flippedCardIds?: number[];
-		matchFound?: boolean;
-		winner?: string | null;
-	} | undefined;
+	publishGameAfterReply(result.game, ctx.socketId);
 
-	if (metadata?.needsMatchEvaluation && metadata.flippedCardIds) {
-		const [first, second] = metadata.flippedCardIds;
-
-		const intermediateGame = { ...updatedGame, cards: [...updatedGame.cards] };
-		if (!metadata.matchFound) {
-			intermediateGame.cards[first] = { ...intermediateGame.cards[first], isFlipped: true };
-			intermediateGame.cards[second] = { ...intermediateGame.cards[second], isFlipped: true };
-		}
-
-		await pusher.trigger(`memory-match-${gameId}`, "card-flipped", {
-			cardId,
-			userId,
-			game: intermediateGame,
-		});
-
-		if (metadata.matchFound && metadata.winner !== undefined && updatedGame.players.length === 2) {
-			const [p1, p2] = updatedGame.players;
-			await memoryMatchStatsStorage.update(metadata.winner, p1.id, p2.id);
-		}
-
-		await pusher.trigger(`memory-match-${gameId}`, "match-result", {
-			matchFound: metadata.matchFound,
-			game: updatedGame,
-			firstCardId: first,
-			secondCardId: second,
-		});
-	} else {
-		await pusher.trigger(`memory-match-${gameId}`, "card-flipped", {
-			cardId,
-			userId,
-			game: updatedGame,
-		});
-	}
-
-	await memoryMatchStorage.save(updatedGame);
-
-	return Response.json({ success: true, game: updatedGame });
-}
+	return reply(result.game);
+});

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { retryRequest } from "@/shared/utils/api-request";
 import { createPusherClient } from "@/shared/utils/pusher-client";
 import { TicTacToeGameRoom } from "@/features/tic-tac-toe/types";
 import { ticTacToeEngine } from "@/features/tic-tac-toe/engine";
@@ -10,7 +11,7 @@ import {
 	TIC_TAC_TOE_PUSHER_AUTH_ENDPOINT,
 	ticTacToeChannel,
 } from "@/features/tic-tac-toe/engine/constants";
-import { createGame, joinGame, requestRematch, sendMove, setLiveSocketId, TicTacToeApiError } from "./api-client";
+import { createGame, gameFromError, joinGame, requestRematch, sendMove, setLiveSocketId } from "./api-client";
 
 /** How long a fetched room counts as current; see `useTicTacToeGame`. */
 const ROOM_FRESH_MS = 30_000;
@@ -43,7 +44,7 @@ export function useTicTacToeGame(gameId: string, enabled: boolean) {
 		// room that "new game" put in the cache without asking again.
 		staleTime: ROOM_FRESH_MS,
 		// Not found / full / no session won't fix themselves; only retry server or network trouble.
-		retry: (count, error) => count < 2 && (!(error instanceof TicTacToeApiError) || error.retryable),
+		retry: retryRequest,
 	});
 
 	// Listen only once we are in the room; someone turned away (game full) must not receive its updates.
@@ -205,7 +206,7 @@ export function useTicTacToeMove(gameId: string, playerId: string | undefined) {
 		onError: (error, _vars, context) => {
 			// Undo the guess. Use the server's state if it sent one, else the state before the move.
 			// Same version as the guess is allowed to replace it; only a newer state (e.g. from Pusher) wins.
-			const fallback = error instanceof TicTacToeApiError && error.game ? error.game : context?.previous;
+			const fallback = gameFromError(error) ?? context?.previous;
 			if (fallback) {
 				queryClient.setQueryData<TicTacToeGameRoom>(key, (current) =>
 					current && current.version > fallback.version ? current : fallback,
@@ -225,7 +226,10 @@ export function useTicTacToeRematch(gameId: string) {
 		mutationFn: (round: number) => requestRematch(gameId, round),
 		onSuccess: (game) => acceptGame(queryClient, game),
 		onError: (error) => {
-			if (error instanceof TicTacToeApiError && error.game) acceptGame(queryClient, error.game);
+			const game = gameFromError(error);
+			if (game) acceptGame(queryClient, game);
+			// The rematch may have started and only the reply got lost; then this brings the new round.
+			queryClient.invalidateQueries({ queryKey: ticTacToeGameKey(gameId) });
 		},
 	});
 }

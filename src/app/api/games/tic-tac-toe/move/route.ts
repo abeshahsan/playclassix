@@ -28,7 +28,9 @@ export const POST = ticTacToeRoute("move", async (request, ctx) => {
 	const { result, game } = outcome.result;
 	if (!result.success) {
 		const error = ERRORS[result.error.type] ?? { message: "That move isn't allowed.", status: 400 };
-		return Response.json({ error: error.message, game }, { status: error.status });
+		// Only a player gets the room back with the error.
+		const isPlayer = game.players.some((p) => p.id === ctx.player.id);
+		return Response.json({ error: error.message, ...(isPlayer && { game }) }, { status: error.status });
 	}
 
 	publishGameAfterReply(result.game, ctx.socketId);

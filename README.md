@@ -22,7 +22,7 @@
 
 Perfect for casual gaming sessions with friends, PlayClassix eliminates the need for downloads or installations—just share a link and start playing instantly in your browser.
 
-**Current Status:** Memory Match is fully playable with 2-player real-time multiplayer. More games coming soon!
+**Current Status:** Six games are playable. Chess, Four in a Row, Tic Tac Toe and Memory Match are for two players in real time; Guess the Word and Guess the Drawing are for one.
 
 ---
 
@@ -30,9 +30,9 @@ Perfect for casual gaming sessions with friends, PlayClassix eliminates the need
 
 - **No Login Required** — Start playing instantly with auto-generated session IDs stored in browser cookies. No personal data collected, all session data cleared when browser closes
 - **Real-Time Multiplayer** — Play with friends instantly using Pusher WebSocket connections for sub-100ms state synchronization
-- **Optimistic UI Updates** — Cards flip immediately on click with automatic rollback on network failures for butter-smooth UX
+- **Optimistic UI Updates** — Moves show immediately on click with automatic rollback on network failures for butter-smooth UX
 - **Session Statistics** — Track wins, losses, and draws with your opponents using serverless Redis persistence
-- **Smart Turn Management** — Race condition-free gameplay with processing locks preventing double-moves
+- **Moves Checked on the Server** — Turns and rules are enforced there, and two requests at the same moment can't overwrite each other
 - **Dark Mode Support** — Fully responsive design with light/dark theme support and custom CSS variables
 - **Serverless Architecture** — Zero-latency deployment on Vercel with Upstash Redis for global performance
 - **Accessibility First** — Semantic HTML, ARIA labels, and keyboard navigation throughout
@@ -47,7 +47,7 @@ Perfect for casual gaming sessions with friends, PlayClassix eliminates the need
 | **Language** | [TypeScript 5](https://www.typescriptlang.org/) with strict mode |
 | **Styling** | [Tailwind CSS 4](https://tailwindcss.com/) with custom design system |
 | **State Management** | [TanStack Query](https://tanstack.com/query) for game state in the browser |
-| **Database** | [Upstash Redis](https://upstash.com/) for game state & session stats |
+| **Database** | [Upstash Redis](https://upstash.com/) for game state & stats |
 | **Real-Time** | [Pusher](https://pusher.com/) for WebSocket-based multiplayer sync |
 | **Icons** | [React Icons](https://react-icons.github.io/react-icons/) (Feather set) |
 | **Fonts** | [Geist Sans & Geist Mono](https://vercel.com/font) |
@@ -58,20 +58,20 @@ Perfect for casual gaming sessions with friends, PlayClassix eliminates the need
 
 ## Featured Games
 
-### Memory Match (Completed)
-A classic memory card game reimagined for real-time multiplayer:
-- 16, 24 or 32 cards: easy, medium, hard
-- 2-player competitive gameplay
-- Real-time score tracking and turn indicators
-- Session-based statistics (W/L/D records)
-- Game complete modal with individual stats
-- Optimistic card flips with error recovery
+### Two players, each on their own device
+- **Chess** — the full standard rules, with a move list, captured pieces, draw offers and resigning
+- **Four in a Row** — drop discs into a seven-column grid and line up four
+- **Tic Tac Toe** — the 3x3 classic
+- **Memory Match** — find the pairs among 16, 24 or 32 cards (easy, medium, hard)
+
+One player starts a game and sends the link; it begins when the other opens it. A rematch keeps the score.
+
+### One player
+- **Guess the Word** — six tries to find a five-letter word, with stats and streaks
+- **Guess the Drawing** — five sketches that draw themselves; the sooner you name one, the more points
 
 ### Coming Soon
-- **Wordle Clone** — Daily word puzzle with multiplayer duels
-- **Tic Tac Toe** — Strategic multiplayer grid game
 - **Snake** — Classic arcade action
-- **Chess** — Timeless strategy game with real-time play
 
 ---
 
@@ -96,7 +96,7 @@ PlayClassix follows a **modern Next.js App Router architecture** with clear sepa
                              │
 ┌────────────────────────────▼────────────────────────────┐
 │                     Services Layer                      │
-│  - Game Store (game-store.ts)                           │
+│  - Game rules and storage (features/*/engine)           │
 │  - Pusher Server (real-time events)                     │
 │  - Redis Client (state persistence)                     │
 └────────────────────────────┬────────────────────────────┘
@@ -112,8 +112,8 @@ PlayClassix follows a **modern Next.js App Router architecture** with clear sepa
 
 - **Optimistic Updates** — Client updates UI immediately, rolls back on API failure
 - **WebSocket Sync** — Pusher broadcasts game state changes to all connected players
-- **Redis as SSoT** — All game state persists to Redis with 2-hour TTL
-- **Custom Hooks** — Game logic encapsulated in reusable hooks (useCardClickHandler, useSetUpPusherClient)
+- **Redis as SSoT** — All game state persists to Redis and expires by itself (after 2 hours without a change in Tic Tac Toe, Four in a Row and Memory Match, a day in the others)
+- **One folder per game** — Each game in `src/features` has its own rules (`engine/`), screens (`components/`) and data hooks (`hooks.ts`)
 - **Type Safety** — End-to-end TypeScript with strict compiler options
 
 ---
@@ -180,65 +180,42 @@ playclassix/
 │
 ├── src/
 │   ├── app/
-│   │   ├── api/            # API routes
-│   │   │   ├── games/      # Game-specific APIs
-│   │   │   │   └── memory-match/
-│   │   │   │       ├── new-game/
-│   │   │   │       ├── join-game/
-│   │   │   │       ├── move/
-│   │   │   │       └── player-stats/
-│   │   │   ├── me/         # User authentication
-│   │   │   └── message/    # System messages
-│   │   ├── games/          # Game pages
-│   │   │   └── memory-match/
-│   │   │       ├── [gameId]/
-│   │   │       └── new-game/
+│   │   ├── api/
+│   │   │   ├── games/      # One folder per game: new-game, move, rematch, ...
+│   │   │   └── me/         # The current player
+│   │   ├── games/          # Game library, and the pages of each game
 │   │   ├── set-username/   # Onboarding
 │   │   ├── layout.tsx      # Root layout
 │   │   └── page.tsx        # Home page
 │   │
-│   ├── components/
-│   │   ├── games/          # Game-specific components
-│   │   │   └── memory-match/
-│   │   │       ├── card.tsx
-│   │   │       ├── game-complete-modal.tsx
-│   │   │       ├── score-board.tsx
-│   │   │       └── ...
-│   │   └── global/         # Shared components
-│   │       ├── app-shell.tsx
-│   │       ├── sidebar.tsx
-│   │       ├── site-header.tsx
-│   │       └── theme-provider.tsx
+│   ├── features/           # One folder per game
+│   │   ├── chess/
+│   │   │   ├── components/ # Board, players bar, move list, ...
+│   │   │   ├── engine/     # Rules, storage, live updates (server)
+│   │   │   ├── api-client.ts
+│   │   │   ├── hooks.ts    # Game state in the browser (TanStack Query)
+│   │   │   ├── route-handler.ts
+│   │   │   └── types.ts
+│   │   ├── four-in-a-row/
+│   │   ├── guess-the-drawing/
+│   │   ├── guess-the-word/
+│   │   ├── memory-match/
+│   │   └── tic-tac-toe/
 │   │
-│   ├── core/
+│   ├── db/redis/           # Redis clients (Upstash, ioredis, in-memory)
+│   │
+│   ├── shared/
+│   │   ├── components/     # App shell, sidebar, header, theme, ...
+│   │   ├── hooks/
+│   │   ├── types/
+│   │   ├── utils/          # Pusher, requests, player cookie, avatars
 │   │   └── game.registry.ts  # Game metadata registry
 │   │
-│   ├── hooks/
-│   │   └── games/
-│   │       └── memory-match/
-│   │           ├── useCardClickHandler.ts
-│   │           ├── useJoinOrFetchGame.ts
-│   │           └── useSetUpPusherClient.ts
-│   │
-│   ├── lib/
-│   │   ├── game-store.ts   # Redis-backed game state
-│   │   ├── pusher.ts       # Pusher server config
-│   │   └── redis.ts        # Redis client (Upstash/ioredis)
-│   │
-│   ├── store/
-│   │   ├── gamer.ts        # User state (Zustand)
-│   │   └── games/
-│   │       └── memory-match.ts  # Game-specific state
-│   │
-│   └── types/
-│       ├── index.ts        # Global types
-│       └── games/
-│           └── memory-match/
-│               └── types.ts
+│   └── proxy.ts            # Sends new visitors to pick a name
 │
 ├── .env.local              # Environment variables (not in git)
 ├── next.config.ts          # Next.js configuration
-├── tailwind.config.ts      # Tailwind CSS config
+├── postcss.config.mjs      # Tailwind CSS via PostCSS
 ├── tsconfig.json           # TypeScript config
 └── package.json            # Dependencies
 ```
@@ -249,7 +226,7 @@ playclassix/
 
 ### Redis State Management
 
-Games are stored with a 2-hour TTL:
+Games are stored with a time limit that restarts on every change, for example 2 hours in Memory Match:
 ```typescript
 // Key pattern: game:memory-match:v2:{gameId}
 await redis.set(`game:memory-match:v2:${gameId}`, JSON.stringify(gameState), "EX", 7200);
@@ -259,18 +236,14 @@ Wins and draws are part of the room, so a rematch keeps them. Pictures of face-d
 
 ### Optimistic Updates
 
-1. Client flips card immediately
+1. The browser shows the move immediately
 2. Send move to server
 3. On success: the reply has the new state; Pusher sends it to the other player
 4. On failure (no connection, no answer in 15 s): the move is taken back, with a message
 
 ### Preventing Race Conditions
 
-Processing lock prevents double-clicks:
-```typescript
-if (isProcessing) return;  // Block new moves
-setIsProcessing(true);     // Lock for 500ms minimum
-```
+Every game has a version number. A move carries the version it was made on, and the server saves the result only if the game hasn't changed in the meantime. A stale or double move is refused, and the screen loads the latest state.
 
 ---
 

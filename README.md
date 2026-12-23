@@ -31,11 +31,11 @@ Perfect for casual gaming sessions with friends, PlayClassix eliminates the need
 - **No Login Required** — No account needed; a cookie remembers you in that browser
 - **Real-Time Multiplayer** — Moves reach the other player live, through Pusher
 - **Optimistic UI Updates** — Moves show immediately on click and are taken back if the request fails
-- **Session Statistics** — Track wins, losses, and draws with your opponents using serverless Redis persistence
+- **Session Score** — The score carries over when you play again
 - **Moves Checked on the Server** — Turns and rules are enforced there, and two requests at the same moment can't overwrite each other
 - **Dark Mode Support** — Fully responsive design with light/dark theme support and custom CSS variables
 - **Serverless Architecture** — Runs on Vercel, with Upstash Redis for storage
-- **Accessibility First** — Semantic HTML, ARIA labels, and keyboard navigation throughout
+- **Accessibility** — Semantic HTML, ARIA labels, and keyboard navigation throughout
 
 ---
 
@@ -51,7 +51,7 @@ Perfect for casual gaming sessions with friends, PlayClassix eliminates the need
 | **Real-Time** | [Pusher](https://pusher.com/) for WebSocket-based multiplayer sync |
 | **Icons** | [React Icons](https://react-icons.github.io/react-icons/) (Feather set) |
 | **Fonts** | [Geist Sans & Geist Mono](https://vercel.com/font) |
-| **Deployment** | [Vercel](https://vercel.com/) with Edge Runtime |
+| **Deployment** | [Vercel](https://vercel.com/) |
 | **Dev Tools** | ESLint 9, Sharp (image optimization) |
 
 ---
@@ -87,8 +87,8 @@ PlayClassix follows a **modern Next.js App Router architecture** with clear sepa
 ┌────────────────────────────▼────────────────────────────┐
 │                    API Routes Layer                     │
 │  - Server Actions (Next.js 16)                          │
-│  - RESTful API endpoints                                │
-│  - Cookie management (authentication)                   │
+│  - API endpoints                                        │
+│  - Player cookie (remembers who is playing)             │
 └────────────────────────────┬────────────────────────────┘
                              │
 ┌────────────────────────────▼────────────────────────────┐
@@ -108,7 +108,7 @@ PlayClassix follows a **modern Next.js App Router architecture** with clear sepa
 ### Key Design Patterns
 
 - **Optimistic Updates** — Client updates UI immediately, rolls back on API failure
-- **WebSocket Sync** — Pusher broadcasts game state changes to all connected players
+- **WebSocket Sync** — Pusher sends each move to the other player
 - **Redis as SSoT** — All game state persists to Redis and expires by itself (after 2 hours without a change in Tic Tac Toe, Four in a Row and Memory Match, a day in the others)
 - **One folder per game** — Each game in `src/features` has its own rules (`engine/`), screens (`components/`) and data hooks (`hooks.ts`)
 - **Type Safety** — End-to-end TypeScript with strict compiler options
@@ -284,7 +284,7 @@ Contributions are welcome! Standard flow:
 
 - Follow existing code style (TypeScript strict mode)
 - Add types for all new functions/components
-- Test multiplayer features with 2+ browser tabs
+- Test two-player games with two browsers, or a private window
 - Update README if adding new features
 
 ---
@@ -299,7 +299,7 @@ Distributed under the **MIT License**. See [`LICENSE`](LICENSE) for more informa
 
 **K. M. Abesh Ahsan**  
 GitHub: [@abeshahsan](https://github.com/abeshahsan)  
-Website: [playclassix.com](https://playclassix.vercel.app)
+Website: [playclassix.vercel.app](https://playclassix.vercel.app)
 
 ---
 

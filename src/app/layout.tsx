@@ -24,13 +24,13 @@ export const metadata: Metadata = {
 		template: "%s | PlayClassix",
 	},
 	description:
-		"Play a variety of classic games online with friends and players around the world. Enjoy Memory Match, Tic Tac Toe, Snake, and more — free in your browser.",
+		"Play a variety of classic games online with friends and players around the world. Enjoy Memory Match, Tic Tac Toe, Chess, and more — free in your browser.",
 	keywords: [
 		"online games",
 		"classic games",
 		"memory match",
 		"tic tac toe",
-		"snake",
+		"chess",
 		"multiplayer",
 		"browser games",
 		"playclassix",

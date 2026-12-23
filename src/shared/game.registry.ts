@@ -49,13 +49,6 @@ export const GameRegistry: Record<string, GameRegistryEntry> = {
 		icon: "/assets/games/guess-the-drawing.svg",
 		iscomPleted: true,
 	},
-	snake: {
-		id: "snake",
-		name: "Snake",
-		description: "Control a growing snake to eat food while avoiding collisions with walls and itself.",
-		slug: "snake",
-		icon: "/assets/ui/game-icon-96.png",
-	},
 	memoryMatch: {
 		id: "memoryMatch",
 		name: "Memory Match",

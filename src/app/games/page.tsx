@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
 	title: "Game Library",
-	description: "Browse all available classic games. Play Memory Match, Tic Tac Toe, Snake and more with friends online.",
+	description: "Browse all available classic games. Play Memory Match, Tic Tac Toe, Chess and more with friends online.",
 };
 
 export default function GamesPage() {
@@ -52,7 +52,6 @@ export default function GamesPage() {
 										className={`absolute inset-0 bg-linear-to-br transition-opacity duration-300 group-hover:opacity-80
 										${
 											game.id === "ticTacToe" ? "from-blue-500 to-cyan-400"
-											: game.id === "snake" ? "from-green-500 to-emerald-400"
 											: game.id === "memoryMatch" ? "from-purple-500 to-pink-400"
 											: "from-indigo-500 to-purple-400"
 										}`}

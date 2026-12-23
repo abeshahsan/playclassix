@@ -61,7 +61,7 @@ export default function Home() {
 					</h1>
 
 					<p className="mt-4 mx-auto max-w-2xl text-lg sm:text-xl text-text-secondary leading-relaxed">
-						Play your favourite classic games online with friends — Memory Match, Tic Tac Toe, Snake and more — free in your browser.
+						Play your favourite classic games online with friends — Memory Match, Tic Tac Toe, Chess and more — free in your browser.
 					</p>
 
 					{/* CTA buttons */}

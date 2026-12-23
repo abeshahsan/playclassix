@@ -18,7 +18,7 @@
 
 ## About
 
-**PlayClassix** is a modern web platform bringing classic games to life with real-time multiplayer capabilities. Built with Next.js 16 and powered by serverless Redis, it offers seamless gameplay experiences with instant state synchronization across players.
+**PlayClassix** is a modern web platform bringing classic games to life with real-time multiplayer capabilities. Built with Next.js 16 and powered by serverless Redis, it keeps both players' screens in step as they play.
 
 Perfect for casual gaming sessions with friends, PlayClassix eliminates the need for downloads or installations—just share a link and start playing instantly in your browser.
 
@@ -28,13 +28,13 @@ Perfect for casual gaming sessions with friends, PlayClassix eliminates the need
 
 ## Key Features
 
-- **No Login Required** — Start playing instantly with auto-generated session IDs stored in browser cookies. No personal data collected, all session data cleared when browser closes
-- **Real-Time Multiplayer** — Play with friends instantly using Pusher WebSocket connections for sub-100ms state synchronization
-- **Optimistic UI Updates** — Moves show immediately on click with automatic rollback on network failures for butter-smooth UX
+- **No Login Required** — No account needed; a cookie remembers you in that browser
+- **Real-Time Multiplayer** — Moves reach the other player live, through Pusher
+- **Optimistic UI Updates** — Moves show immediately on click and are taken back if the request fails
 - **Session Statistics** — Track wins, losses, and draws with your opponents using serverless Redis persistence
 - **Moves Checked on the Server** — Turns and rules are enforced there, and two requests at the same moment can't overwrite each other
 - **Dark Mode Support** — Fully responsive design with light/dark theme support and custom CSS variables
-- **Serverless Architecture** — Zero-latency deployment on Vercel with Upstash Redis for global performance
+- **Serverless Architecture** — Runs on Vercel, with Upstash Redis for storage
 - **Accessibility First** — Semantic HTML, ARIA labels, and keyboard navigation throughout
 
 ---
@@ -69,9 +69,6 @@ One player starts a game and sends the link; it begins when the other opens it. 
 ### One player
 - **Guess the Word** — six tries to find a five-letter word, with stats and streaks
 - **Guess the Drawing** — five sketches that draw themselves; the sooner you name one, the more points
-
-### Coming Soon
-- **Snake** — Classic arcade action
 
 ---
 
